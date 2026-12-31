@@ -16,14 +16,37 @@
  #progress{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#000b;color:white;padding:8px 12px;border-radius:18px;font:13px system-ui;white-space:nowrap}
  </style>
  <style>
- #album{position:absolute;inset:0;pointer-events:auto;display:grid;place-content:center;justify-items:center;gap:12px;background:#080b11e8;color:#fff6db;font:16px system-ui}
- #album img{width:min(90vw,54dvh,580px);aspect-ratio:4/5;touch-action:none;border:7px solid #fff6e2;box-shadow:0 12px 60px #0009;border-radius:5px;user-select:none}
- #album button{background:#fff6e2;color:#184737;min-width:44px}
- #album header{display:flex;align-items:center;justify-content:space-between;width:100%}
+ #album{--photo-width:min(80vw,53dvh,540px);position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2.2dvh,20px);overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#263c34,#0b1818 56%,#070b10);color:#fff6db;font:15px system-ui;isolation:isolate}
+ #album:not([hidden]){animation:memories-in .55s ease both}
+ @keyframes memories-in{from{opacity:0;transform:translateX(5%)}to{opacity:1;transform:none}}
+ #album header{width:min(90vw,630px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+ #album .kicker{font:600 10px system-ui;letter-spacing:.22em;color:#d6b977;text-transform:uppercase}
+ #album h2{font:400 clamp(24px,5vw,34px) Georgia;margin:4px 0 0}
+ #album button{background:transparent;color:#fff6db;border:1px solid #ffe5ad55;min-width:42px;min-height:42px;padding:8px 12px}
+ #album #back{font-size:12px;white-space:nowrap}
+ #album #rail{width:100%;height:calc(var(--photo-width)*1.25);position:relative;overflow:hidden;touch-action:none;cursor:grab}
+ #album #rail:active{cursor:grabbing}
+ #album #train{position:absolute;top:0;left:50%;display:flex;gap:12px;width:max-content;height:100%;transform:translateX(calc(-50% + var(--offset,0px)));will-change:transform}
+ #album .memory{margin:0;width:var(--photo-width);height:100%;padding:6px;background:#fff4dc;border-radius:5px;box-shadow:0 10px 28px #0008;overflow:hidden}
+ #album .memory img{display:block;width:100%;height:100%;object-fit:contain;background:#13161b;user-select:none;pointer-events:none}
+ #album .memory[aria-hidden=true]{opacity:.68}
+ #album .memory.empty{visibility:hidden}
+ #album footer{display:flex;align-items:center;justify-content:center;gap:12px}
+ #album #counter{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.12em;color:#d6b977}
+ #album #swipe-guide{font-size:12px;color:#e9dabc;letter-spacing:.04em;margin:0}
+ #album #dots{display:flex;gap:5px;align-items:center;height:5px}
+ #album #dots i{width:5px;height:5px;background:#d6b97755;border-radius:8px}
+ #album #dots i.active{width:16px;background:#eac67c}
+ @media(prefers-reduced-motion:reduce){#album:not([hidden]){animation:none}}
+ @media(max-height:480px) and (orientation:landscape){#album{--photo-width:min(65vw,43dvh,540px);gap:5px}#album #swipe-guide{display:none}#album h2{font-size:22px}}
  </style>
- <div id="album" hidden role="dialog" aria-label="Photos"><header><span></span><button id="back">Back to card</button></header>
- <img draggable="false" alt=""><footer><button aria-label="Previous photo">←</button> <button id="play">Pause</button> <button aria-label="Next photo">→</button></footer></div>
- <aside hidden><button id="photos" hidden>Photos</button><button id="reply">Reply</button></aside>
+ <div id="album" hidden role="dialog" aria-modal="true" aria-label="Memories"><header><div><div class="kicker">A little more</div><h2>Remember these?</h2></div><button id="back">Back to card</button></header>
+ <div id="rail" tabindex="0" aria-label="Swipe left or right to browse memories"><div id="train">
+ <figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure><figure class="memory"><img draggable="false" alt=""></figure><figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure>
+ </div></div>
+ <div id="dots" aria-hidden="true"></div><span id="counter"></span><p id="swipe-guide">Swipe to explore &nbsp; &#8592; &#8594;</p>
+ <footer><button id="prev" aria-label="Previous photo">&#8592;</button><button id="play" aria-label="Pause autoplay">Pause</button><button id="next" aria-label="Next photo">&#8594;</button></footer></div>
+ <aside hidden><button id="reply">Reply</button></aside>
  <section hidden><button class="light" id="close" aria-label="Close">×</button>
  <h2></h2><textarea rows="3" maxlength="360" placeholder="Write a reply…"></textarea>
  <small id="info"></small><button id="send">Send reply</button><small role="status" id="sent"></small>
@@ -34,41 +57,84 @@
  const q=s=>ui.querySelector(s),panel=q('section'),bar=q('aside'),input=q('textarea'),notice=q('#notice')
  let recording=false,file,caption='',sent=''
  for(const ev of ['keydown','pointerdown','pointerup','dblclick'])root.addEventListener(ev,e=>e.stopPropagation())
- q('h2').textContent='Reply to '+host
+ panel.querySelector('h2').textContent='Reply to '+host
  q('#info').textContent='Sent as '+who+' to '+host+'’s private inbox.'
- const slides=data.slides||[],album=q('#album'),frame=q('#album img'),photos=q('#photos')
- let pos=0,albumTimer,playing=true,start,recordedSlide
+ const slides=data.slides||[],album=q('#album'),rail=q('#rail'),train=q('#train')
+ const frames=Array.from(train.querySelectorAll('.memory')),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let pos=0,albumTimer,moveTimer,playing=!reduced.matches,drag=null,moving=false,recordedSlide
  q('#reply').hidden=!id
- photos.hidden=!slides.length
  q('footer').hidden=slides.length<2
+ q('#swipe-guide').hidden=slides.length<2
+ q('#dots').hidden=slides.length<2
+ const index=i=>(i+slides.length)%slides.length
+ const offset=x=>train.style.setProperty('--offset',x+'px')
+ function render(){
+  frames.forEach((f,j)=>{
+   const im=f.firstElementChild,i=index(pos+j-1)
+   f.classList.toggle('empty',slides.length===1&&j!==1)
+   if(!f.classList.contains('empty')&&im.getAttribute('src')!==slides[i])im.src=slides[i]
+   im.alt=j===1?'Memory '+(pos+1):''
+  })
+  q('#counter').textContent=(pos+1)+' / '+slides.length
+  const count=Math.min(7,slides.length),active=Math.round(pos*(count-1)/Math.max(1,slides.length-1)),dots=q('#dots')
+  dots.replaceChildren(...Array.from({length:count},(_,i)=>{const d=document.createElement('i');if(i===active)d.className='active';return d}))
+ }
  function schedule(){
   clearTimeout(albumTimer)
-  if(playing&&slides.length>1&&!album.hidden)albumTimer=setTimeout(()=>show(pos+1),4000)
+  if(playing&&slides.length>1&&!album.hidden&&!moving&&!drag&&!document.hidden)albumTimer=setTimeout(()=>move(1),3800)
  }
- function show(i){
-  pos=(i+slides.length)%slides.length
-  frame.src=slides[pos];frame.alt='Photo '+(pos+1)
-  q('header span').textContent=(pos+1)+' / '+slides.length
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame.animate([{opacity:.25,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:350})
-  schedule()
+ function stopMotion(){
+  clearTimeout(moveTimer);moving=false;drag=null;train.style.transition='none';offset(0)
  }
- photos.onclick=()=>{
-  album.hidden=false;sync();show(0);q('#back').focus()
+ function move(dir){
+  if(album.hidden||moving||drag||slides.length<2)return
+  clearTimeout(albumTimer);moving=true
+  const duration=reduced.matches?0:550
+  train.style.transition=duration?'transform '+duration+'ms cubic-bezier(.22,.72,.24,1)':'none'
+  offset(-dir*(frames[1].getBoundingClientRect().width+12))
+  moveTimer=setTimeout(()=>{
+   pos=index(pos+dir);stopMotion();render();schedule()
+  },duration)
+ }
+ function setPlay(){
+  q('#play').textContent=playing?'Pause':'Play'
+  q('#play').setAttribute('aria-label',playing?'Pause autoplay':'Play autoplay')
+ }
+ function openMemories(){
+  if(!slides.length||!album.hidden||step!==3||busy||recording||!panel.hidden)return
+  pos=0;playing=!reduced.matches;setPlay();stopMotion();render();album.hidden=false;sync();rail.focus({preventScroll:true});schedule()
   if(enabled&&music.paused)music.play().catch(()=>{})
  }
- q('#back').onclick=()=>{album.hidden=true;clearTimeout(albumTimer);frame.removeAttribute('src');sync();photos.focus()}
- q('footer button').onclick=()=>show(pos-1)
- q('footer button:last-child').onclick=()=>show(pos+1)
- q('#play').onclick=()=>{playing=!playing;q('#play').textContent=playing?'Pause':'Play';schedule()}
- frame.onpointerdown=e=>{start=e.clientX;frame.setPointerCapture(e.pointerId);clearTimeout(albumTimer)}
- frame.onpointerup=e=>{const dx=e.clientX-start;if(Math.abs(dx)>32)show(pos-Math.sign(dx));else schedule()}
- frame.onpointercancel=schedule
- album.onkeydown=e=>{
-  if(e.key==='Escape')q('#back').click()
-  if(e.key==='ArrowRight')show(pos+1)
-  if(e.key==='ArrowLeft')show(pos-1)
+ if(slides.length){revealMemories=openMemories;cue()}
+ q('#back').onclick=()=>{
+  album.hidden=true;clearTimeout(albumTimer);stopMotion();frames.forEach(f=>f.firstElementChild.removeAttribute('src'));sync();interactionHint.focus({preventScroll:true})
  }
- function sync(){bar.hidden=!album.hidden||recording||!panel.hidden||step!==3||busy}
+ q('#prev').onclick=()=>move(-1)
+ q('#next').onclick=()=>move(1)
+ q('#play').onclick=()=>{playing=!playing;setPlay();schedule()}
+ rail.onpointerdown=e=>{
+  if(moving||slides.length<2||e.button!==0||drag)return
+  drag={id:e.pointerId,x:e.clientX};rail.setPointerCapture(e.pointerId);clearTimeout(albumTimer);train.style.transition='none'
+ }
+ rail.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  const dx=e.clientX-drag.x,limit=frames[1].getBoundingClientRect().width+12
+  offset(Math.max(-limit,Math.min(limit,dx)))
+ }
+ rail.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return
+  const dx=e.clientX-drag.x;drag=null
+  if(Math.abs(dx)>32)move(-Math.sign(dx))
+  else{train.style.transition=reduced.matches?'none':'transform 220ms ease';offset(0);schedule()}
+ }
+ rail.onpointercancel=()=>{if(drag){drag=null;train.style.transition='none';offset(0);schedule()}}
+ album.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();q('#back').click()}
+  if(e.key==='ArrowRight'){e.preventDefault();move(1)}
+  if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}
+ }
+ document.addEventListener('visibilitychange',schedule)
+ function sync(){bar.hidden=!id||!album.hidden||recording||!panel.hidden||step!==3||busy}
  new MutationObserver(sync).observe(body,{attributes:true,attributeFilter:['class']})
  sync()
  q('#reply').onclick=()=>{panel.hidden=false;sync();if(!sent)input.focus()}

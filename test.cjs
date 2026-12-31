@@ -31,3 +31,9 @@ assert(read('worker.mjs').includes('jwtVerify')&&read('view.html').includes('/gr
 
 for(const label of ['Tap to begin','Tap to turn over','Tap to open the envelope','Tap or swipe up to open the card','Tap to close the card'])assert(html.includes(label),label)
 assert(html.includes('#interaction-hint[hidden]')&&gesture.includes("interactionHint.addEventListener('click',()=>advance())"))
+
+const reply=read('reply.js')
+assert(html.includes('Tap or swipe left for a surprise')&&gesture.includes('revealMemories()'))
+assert(!reply.includes('id="photos"')&&reply.includes('id="train"')&&reply.includes('offset(-dir*')&&reply.includes('setTimeout(()=>move(1)'))
+assert(read('view.html').includes('reply.js?v=8')&&read('view.html').includes('index.html?v=memories1'))
+console.log('Card reveal and horizontal carousel verified.')

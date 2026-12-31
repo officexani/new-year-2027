@@ -65,6 +65,7 @@ async function revealBridge(){
  bridgeRevealed=true;if(!gpu)paint();refreshAmbience()
  await tween(1,0,850,v=>blackout.style.opacity=v)
 }
+let revealMemories=null
 const interactionHint=document.createElement('button')
 interactionHint.id='interaction-hint'
 interactionHint.type='button'
@@ -74,12 +75,12 @@ body.append(interactionHint)
 interactionHint.addEventListener('click',()=>advance())
 function cue(){
  clearTimeout(timer)
- const label=step===0?(firstNameShown?'Tap to open the envelope':'Tap to turn over'):step===2?'Tap or swipe up to open the card':'Tap to close the card'
+ const label=step===0?(firstNameShown?'Tap to open the envelope':'Tap to turn over'):step===2?'Tap or swipe up to open the card':(revealMemories?'Tap or swipe left for a surprise':'Tap to close the card')
  if(interactionHint.textContent!==label)interactionHint.textContent=label
  interactionHint.hidden=!body.classList.contains('intro-done')||busy||!!start||!!bridgeDrag
 
  body.classList.toggle('waiting',!busy&&!start&&step!==3)
- stage.setAttribute('aria-label',step===0?(firstNameShown?'Open the envelope for '+who:'Turn over to see the recipient'):step===2?'Swipe up to unfold; swipe down to return to envelope':'Swipe down to close the greeting')
+ stage.setAttribute('aria-label',step===0?(firstNameShown?'Open the envelope for '+who:'Turn over to see the recipient'):step===2?'Swipe up to unfold; swipe down to return to envelope':(revealMemories?'Tap or swipe left for a surprise; swipe down to close':'Swipe down to close the greeting'))
  if(step!==0||firstNameShown||busy||start||bridgeDrag||document.hidden||!introFinished||!body.classList.contains('intro-done'))return
  timer=setTimeout(showName,1350)
 }
@@ -139,7 +140,7 @@ async function returnToEnvelope(){
 }
 async function advance(auto=false){
  if(busy||start||bridgeDrag||!body.classList.contains("intro-done"))return
- if(step===3){closeCard();return}
+ if(step===3){if(revealMemories&&!auto)revealMemories();else closeCard();return}
  if(step===0&&!firstNameShown){showName();return}
  busy=true;cue();body.classList.add('busy')
  if(!auto||enabled&&ctx?.state==='running')sound()
@@ -177,7 +178,7 @@ stage.onpointerup=async e=>{
  if(!start||start[4]!==e.pointerId)return
  let dx=e.clientX-start[0],dy=e.clientY-start[1],tap=Math.hypot(dx,dy)<8
  start=null
- if(step===3){if(tap||dy>35&&Math.abs(dy)>Math.abs(dx)){closeCard();return}busy=true;await tween(progress,1,260,fold);fireworksActive=true;refreshAmbience();busy=false;cue();return}
+ if(step===3){if(revealMemories&&(tap||dx<-35&&Math.abs(dx)>Math.abs(dy))){fold(1);cue();revealMemories();return}if(tap||dy>35&&Math.abs(dy)>Math.abs(dx)){closeCard();return}busy=true;await tween(progress,1,260,fold);fireworksActive=true;refreshAmbience();busy=false;cue();return}
  if(step===2&&dy>45&&Math.abs(dy)>Math.abs(dx)){returnToEnvelope();return}
  if(step===0&&Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){flipEnvelope();return}
  if(tap||dy<-35&&Math.abs(dx)<Math.abs(dy)){advance();return}
