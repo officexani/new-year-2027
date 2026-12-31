@@ -80,35 +80,50 @@ export function start3D(o){
  const moveBodies=fleet(bodyParts,new T.MeshStandardMaterial({roughness:.56}))
  const moveLights=fleet(lights,new T.MeshBasicMaterial({toneMapped:false}))
  const target=new T.WebGLRenderTarget(800,500,{samples:0})
- const water=new T.Mesh(new T.PlaneGeometry(3400,2600,160,120),new T.ShaderMaterial({
- uniforms:{mirror:{value:target.texture},photo:{value:texture},clock:{value:0},level:{value:.5},resolution:{value:new T.Vector2()}},
+ // Project a logarithmic grid onto the river. Most vertices stay near the boat.
+ const reflectedCamera=new T.PerspectiveCamera()
+ const water=new T.Mesh(new T.PlaneGeometry(2,2,164,144),new T.ShaderMaterial({
+ uniforms:{mirror:{value:target.texture},clock:{value:0},level:{value:.5},resolution:{value:new T.Vector2()}},
  vertexShader:`uniform float clock;varying vec3 wp;
- void main(){vec3 p=position;p.z+=.14*sin(p.x*.18+clock)*cos(p.y*.27+clock);wp=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
- fragmentShader:`uniform float clock,level;uniform vec2 resolution;uniform sampler2D mirror,photo;varying vec3 wp;
- float hash(vec2 p){return fract(sin(dot(p,vec2(41.37,53.72)))*7231.321);}
+ void main(){
+  float d=.42*exp(8.14*uv.y);
+  vec3 ray=vec3(position.x*1.12/projectionMatrix[0][0],0.,-1.);
+  wp=cameraPosition+ray*mat3(viewMatrix)*d;
+  vec2 q=wp.xz-vec2(.54,.08)*clock;
+  float h=.077*sin(dot(q,vec2(.71,1.26))-clock*1.14)
+         +.046*sin(dot(q,vec2(-1.31,1.89))-clock*1.51)
+         +.023*sin(dot(q,vec2(2.43,3.64))+clock*1.9)
+         +.009*sin(dot(q,vec2(-3.6,6.07))-clock*2.3);
+  wp.y=-29.+h*(1.-smoothstep(9.,65.,d));
+  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+ }`,
+ fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
+ float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
  float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y)-.5;}
  void main(){
- vec2 uv=gl_FragCoord.xy/resolution;float f=clamp((level-uv.y)/level,0.,1.);
- float depth=.22+.78*f;
- vec2 p=vec2(uv.x*28.,log(1.+f*3.)*82.);
- float t=clock*.34;
- float swell=n(p*.24+vec2(t,-t*.42));
- float ripple=n(p+vec2(t*.87,t*.33))+.38*n(p*1.9-vec2(t*.64,t));
- float a=ripple+.45*swell;
- vec2 flow=vec2(swell*.005,a*.0032)*depth;
- float crop=clamp(resolution.x/resolution.y*.46,.38,.94);
- vec2 coord=vec2(.5+(uv.x-.5)*crop,.324-.305*f);
- vec3 rip=texture2D(photo,coord+flow).rgb;
- float rail=smoothstep(.025,.19,f-.83*coord.x)*(1.-smoothstep(.43,.56,coord.x));
- vec3 clean=texture2D(photo,vec2(.97-.48*coord.x,coord.y)+flow).rgb;
- rip=mix(rip,clean,rail);
- vec2 reflected=vec2(uv.x+.013*a,level+f*.39+(.009+.064*f)*a);
- vec3 reflection=texture2D(mirror,reflected).rgb;
- vec3 glints=min(reflection,vec3(.95,.72,.36))*.18*(1.-smoothstep(.0,.63,f));
- gl_FragColor=vec4(rip*vec3(.72,.69,.76)+glints+vec3(.0018,.002,.003),1.);
- #include <colorspace_fragment>
+  vec2 uv=gl_FragCoord.xy/resolution;
+  float f=clamp((level-uv.y)/level,0.,1.);
+  vec2 q=wp.xz-vec2(.54,.08)*clock;
+  float detail=1.-smoothstep(.04,.58,length(fwidth(q)));
+  float swell=n(q*vec2(.86,2.4)+vec2(0.,clock*.36));
+  float chop=n(q*vec2(3.2,11.)+vec2(.44,-.74)*clock);
+  float fine=n(q*vec2(9.,29.)+swell*2.+clock*.62);
+  float wave=mix(n(uv*vec2(58.,420.)-vec2(clock*1.3,clock*.4)),swell+.67*chop+.28*fine,detail);
+  vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));
+  float fresnel=pow(1.-clamp(dot(N,normalize(cameraPosition-wp)),0.,1.),3.);
+  vec2 r=vec2(uv.x,2.*level-uv.y)+vec2(.018*wave,.014*wave+f*(.16*wave+.27*N.z));
+  r.y=clamp(r.y,level+.001,.998);
+  vec3 reflection=texture2D(mirror,r).rgb;
+  // Long broken streaks beneath the road lamps, sampled from the live bridge.
+  float road=level+32.*projectionMatrix[1][1]/(2.*length(cameraPosition.xz));
+  vec2 lamp=vec2(r.x+.009*wave,road+.007+.021*wave);
+  vec3 lights=texture2D(mirror,lamp).rgb;
+  vec3 base=mix(vec3(.005,.010,.016),vec3(.025,.029,.034),clamp(.42+wave+.7*N.z,0.,1.));
+  vec3 color=base+reflection*(.20+.54*fresnel)+lights*(.09+.53*smoothstep(.03,.63,wave))*(1.-.67*f);
+  gl_FragColor=vec4(color,1.);
+  #include <colorspace_fragment>
  }`}))
- water.rotation.x=-pi/2;water.position.y=-29;world.add(water)
+ water.frustumCulled=false;world.add(water)
  const boat=new T.Group();world.add(boat)
  function part(parent,geo,mat,x,y,z){
  const obj=new T.Mesh(geo,mat);obj.position.set(x,y,z);parent.add(obj);return obj
@@ -181,7 +196,18 @@ export function start3D(o){
  }
  }
  const card=makeLetter(T,o)
+ let push=0
  function pose(){
+ const ease=push*push*(3-2*push)
+ dist=630-(aspect<1?88:126)*ease
+ // Lift the span clear of the letter on tall displays.
+ const horizon=aspect<1?.625+.135*ease:.528+.052*ease
+ if(level!==horizon){
+  level=horizon
+  camera.projectionMatrix.elements[9]=1-2*level
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  sky.material.uniforms.level.value=water.material.uniforms.level.value=level
+ }
  camera.position.set(dist*Math.sin(angle),-26,-dist*Math.cos(angle));camera.lookAt(0,-26,0)
  camera.updateMatrixWorld()
  }
@@ -198,6 +224,7 @@ export function start3D(o){
  }
  resize();addEventListener('resize',resize)
  function draw(now){
+ const elapsed=previous?Math.max(0,Math.min(1,(now-previous)*.001)):0
  const dt=previous?Math.min(.065,Math.max(0,(now-previous)*.001)):1/60
  previous=now
  if(document.body.classList.contains('intro-playing')){if(!o.still)requestAnimationFrame(draw);return}
@@ -205,6 +232,7 @@ export function start3D(o){
  const time=clock
  const damp=1-Math.exp(-dt*5)
  leanX+=(o.tilt.x-leanX)*damp;leanY+=(o.tilt.y-leanY)*damp
+ if(!o.still)push=o.state().fold>.98?Math.min(1,push+elapsed/12):Math.max(0,push-elapsed/1.2)
  if(o.bridgeLocked()){angle=goal=-.115}else angle+=(goal-angle)*(1-Math.exp(-dt*8));pose()
  if(!o.sceneVisible()){
   if(explosions.length){for(const {group,rocket,lines,flash} of explosions){world.remove(group);rocket.geometry.dispose();rocket.material.dispose();lines.geometry.dispose();lines.material.dispose();flash.material.dispose()}explosions.length=0}
@@ -228,7 +256,9 @@ export function start3D(o){
  animateFire(now)
  water.material.uniforms.clock.value=time
  boat.visible=water.visible=false
- renderer.autoClear=true;renderer.setRenderTarget(target);renderer.render(world,camera)
+ renderer.autoClear=true;renderer.setRenderTarget(target)
+ reflectedCamera.copy(camera);reflectedCamera.position.y=-32
+ renderer.render(world,reflectedCamera)
  boat.visible=water.visible=true
  renderer.setRenderTarget(null);renderer.render(world,camera)
  renderer.autoClear=false;renderer.clearDepth()
