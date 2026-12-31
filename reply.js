@@ -1,5 +1,5 @@
 (()=>{
- const id=new URLSearchParams(location.search).get('id')
+ const id=window.__guestCardId||new URLSearchParams(location.search).get('id')
  const root=document.createElement('div')
  root.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647'
  document.body.append(root)

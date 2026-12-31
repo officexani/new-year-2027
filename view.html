@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>if(location.hostname==='officexani.github.io')location.replace('https://officexani-new-year-2027.officexani.workers.dev/'+location.pathname.split('/').pop()+location.search+location.hash)</script><link rel=icon href="data:,"><title>New Year greeting</title><style>body{margin:0;min-height:100svh;background:#000;color:#ffe5ad;display:grid;place-items:center;text-align:center;font:16px system-ui}p{padding:24px}#msg.loading{font-size:0;padding:0;margin:0;position:fixed;z-index:2147483647;left:50%;top:50%;width:36px;height:36px;border:3px solid #ffe5ad38;border-top-color:#ffe5ad;border-radius:50%;pointer-events:none;opacity:0;animation:orbitRing .88s linear infinite,showRing .16s .35s forwards}@keyframes orbitRing{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes showRing{to{opacity:1}}</style><p id="msg" class="loading" role="status">Opening your greeting…</p><script type="module">
-const msg=document.getElementById('msg'),id=new URLSearchParams(location.search).get('id')
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>if(['officexani.github.io','aniruddhamistry.in','www.aniruddhamistry.in'].includes(location.hostname))location.replace('https://officexani-new-year-2027.officexani.workers.dev/'+location.pathname.split('/').pop()+location.search+location.hash)</script><link rel=icon href="data:,"><title>New Year greeting</title><style>body{margin:0;min-height:100svh;background:#000;color:#ffe5ad;display:grid;place-items:center;text-align:center;font:16px system-ui}p{padding:24px}#msg.loading{font-size:0;padding:0;margin:0;position:fixed;z-index:2147483647;left:50%;top:50%;width:36px;height:36px;border:3px solid #ffe5ad38;border-top-color:#ffe5ad;border-radius:50%;pointer-events:none;opacity:0;animation:orbitRing .88s linear infinite,showRing .16s .35s forwards}@keyframes orbitRing{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes showRing{to{opacity:1}}</style><p id="msg" class="loading" role="status">Opening your greeting…</p><script type="module">
+const msg=document.getElementById('msg');let id=new URLSearchParams(location.search).get('id')
 const preview=new URLSearchParams(location.search).get('preview')
 try{
  const shell=fetch('index.html?v=mix11').then(r=>r.ok?r.text():null).catch(()=>null)
@@ -9,6 +9,13 @@ try{
   msg.textContent='Preparing your private preview…'
   d=await window.opener.readPreview(preview,window)
  }else{
+ const guest=new URLSearchParams(location.search).get('guest')
+ if(guest){
+  const lookup=await fetch('/resolve?guest='+encodeURIComponent(guest),{cache:'no-store'})
+  if(!lookup.ok)throw Error('This greeting is unavailable.')
+  id=(await lookup.json()).id
+  window.__guestCardId=id
+ }
  if(!/^[a-f0-9-]{36}$/.test(id||''))throw Error('Greeting unavailable.')
  const response=await fetch('/greeting?id='+id,{cache:'no-store'})
  if(!response.ok)throw Error('This greeting is no longer available.')
@@ -24,6 +31,6 @@ try{
  const html=res.replace('/*payload*/{}','window.__cardPayload').replace('showRing .16s .35s','showRing .16s '+Math.max(-.16,.35-elapsed/1000)+'s')
  document.open();document.write(html);document.close()
  if(preview)document.title='Preview · '+data.name
- if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=6';document.body.append(script)}
+ if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=7';document.body.append(script)}
 }catch(e){msg.className='';msg.textContent=e.code==='permission-denied'?'This greeting is unavailable.':e.message}
 </script></html>

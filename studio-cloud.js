@@ -58,7 +58,7 @@ async function persist(){
   if(before!==sequence)break
   if(!first(d.name)||!sender(d)||!d.message.trim())throw Error('Complete both names and the greeting before updating.')
   if(d.slideshow&&!d.slides?.length){note(d,'Add photos to update this link.');continue}
-  await api.publish(d,sender(d))
+  await api.publish(d,sender(d),false)
   if(liveUpdates.get(d)===fields){liveUpdates.delete(d);note(d,'Updated · The same QR and link now show your changes.')}
  }
  if(before===sequence){dirty=false;report('Saved on Cloudflare.')}
@@ -98,11 +98,12 @@ const api=window.cloudCards={authorized:false,hydrate,
   note(d,d.liveUrl?'Updating this link…':'Saving privately…')
  },
  changed(){if(!api.authorized)return;dirty=true;sequence++;report('Unsaved changes');clearTimeout(timer);timer=setTimeout(persist,1400)},
- async publish(d,host){
+ async publish(d,host,explicit=true){
  const ready=await prepareCard(d)
  const card={name:first(d.name),host,message:d.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
  if(JSON.stringify(card).length>16000000)throw Error('Choose a smaller photo or song. Keep the combined files below 11 MB.')
- await request('publish',{id:d.id,card})
+ const result=await request('publish',{id:d.id,card,named:explicit||d.liveUrl?.startsWith('https://aniruddhamistry.in/')})
+ if(result.url)return result.url
  return location.origin+'/view.html?id='+d.id
  },
  unpublish:id=>request('unpublish',{id})

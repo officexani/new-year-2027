@@ -4,10 +4,18 @@ const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/cert
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
 const error=(message,status=400)=>reply({error:message},status)
 const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)
+const slugFor=name=>name.normalize('NFC').trim().split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60)||'guest'
+const reserved=new Set(['demo','setup','studio','view','index','404','new-year-2027','client','reply','greeting','manage','resolve'])
 export default {
  async fetch(req,env){
   const url=new URL(req.url),path=url.pathname
   const room=name=>env.ROOM.get(env.ROOM.idFromName(name))
+  const directory=body=>room('public-names:v1').fetch('https://room/names',{method:'POST',body:JSON.stringify(body)})
+  if(path==='/resolve'){
+   const slug=(url.searchParams.get('guest')||'').normalize('NFC').toLowerCase()
+   if(!/^[\p{L}\p{M}\p{N}-]{1,80}$/u.test(slug))return error('Invalid name',404)
+   return directory({action:'resolve',slug})
+  }
   if(path==='/client')return reply({client})
   if(path==='/greeting'){
    const id=url.searchParams.get('id')
@@ -24,11 +32,12 @@ export default {
   }
   if(path!=='/manage')return env.ASSETS.fetch(req)
   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return error('Invalid request',403)
-  let owner
+  let owner,canName=false
   try{
    const {payload}=await jwtVerify((req.headers.get('Authorization')||'').replace(/^Bearer /,''),keys,{audience:client,issuer:['accounts.google.com','https://accounts.google.com'],algorithms:['RS256'],requiredClaims:['sub','email','exp','iat'],maxTokenAge:'65m'})
    if(payload.email_verified!==true)throw Error()
    owner=payload.sub
+   canName=!!env.DOMAIN_OWNER&&payload.email.toLowerCase()===env.DOMAIN_OWNER.trim().toLowerCase()
   }catch{return error('Sign in with Google again to continue.',401)}
   if(Number(req.headers.get('Content-Length'))>32000000)return error('Project exceeds 32 MB. Use media links or save a local project.',413)
   let d
@@ -52,13 +61,31 @@ export default {
    d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl','photo','song'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
    if(v.slides?.length)d.card.slides=v.slides
   }
-  return room(card?'card:'+d.id:'draft:'+owner).fetch('https://room/write',{method:'POST',body:JSON.stringify({...d,owner})})
+  const saved=await room(card?'card:'+d.id:'draft:'+owner).fetch('https://room/write',{method:'POST',body:JSON.stringify({...d,owner})})
+  if(!saved.ok||d.action!=='publish'||!canName||!d.named)return saved
+  const link=await directory({action:'claim',id:d.id,slug:slugFor(d.card.name)})
+  if(!link.ok)return link
+  const {slug}=await link.json()
+  return reply({...await saved.json(),url:'https://aniruddhamistry.in/'+encodeURIComponent(slug)})
  }
 }
 export class Room{
  constructor(ctx){this.store=ctx.storage;this.sql=ctx.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS chunks (n INTEGER PRIMARY KEY, part TEXT)')}
  async fetch(req){
   const d=req.method==='GET'?null:await req.json()
+  if(new URL(req.url).pathname==='/names'&&d){
+   this.sql.exec('CREATE TABLE IF NOT EXISTS names (slug TEXT PRIMARY KEY, card TEXT UNIQUE)')
+   if(d.action==='resolve'){
+    const row=this.sql.exec('SELECT card FROM names WHERE slug=?',d.slug).toArray()[0]
+    return row?reply({id:row.card}):error('Greeting unavailable',404)
+   }
+   const prior=this.sql.exec('SELECT slug FROM names WHERE card=?',d.id).toArray()[0]
+   if(prior)return reply(prior)
+   let slug=d.slug,n=1
+   while(reserved.has(slug)||this.sql.exec('SELECT card FROM names WHERE slug=?',slug).toArray().length)slug=d.slug+'-'+(++n)
+   this.sql.exec('INSERT INTO names(slug,card) VALUES(?,?)',slug,d.id)
+   return reply({slug})
+  }
   const row=this.sql.exec('SELECT part FROM chunks WHERE n=0').toArray()[0]
   const meta=row?JSON.parse(row.part):{}
   if(!d&&meta.snapshot)return new Response(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join(''),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
