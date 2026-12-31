@@ -28,7 +28,7 @@ function tag(d,url){
 async function make(){
  if(!valid()||!window.cloudCards?.authorized)return
  const button=$('#tags')
- button.disabled=true
+ button.disabled=true;document.querySelector("nav").inert=true
  clearTags()
  try{
  for(const [i,d] of cards.entries()){
@@ -41,10 +41,10 @@ async function make(){
  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener'
  a.textContent=first(d.name)+' ↗';$('#links').append(a)
  }
- $('#downloadTags').hidden=$('#print').hidden=false
+ $('#pdfAgain').hidden=$('#downloadTags').hidden=$('#print').hidden=false;exportPDF()
  statusEl.textContent=cards.length+' cards ready. Open a name to check its greeting.'
  }catch(e){statusEl.textContent+=' · '+e.message+' Earlier links remain active.'}
- finally{button.disabled=false}
+ finally{button.disabled=false;document.querySelector('nav').inert=false}
 }
 $('#tags').onclick=make
 $('#downloadTags').onclick=async()=>{
@@ -57,3 +57,62 @@ $('#downloadTags').onclick=async()=>{
  download(await archive.generateAsync({type:'blob'}),'New-Year-QR-tags.zip')
 }
 $('#print').onclick=()=>{window.print()}
+function plan(count){
+ const mode=$('#layout').value
+ const pages=mode==='pages'?14:Math.ceil(count/(mode==='a4'?12:14))
+ const sizes=Array.from({length:pages},(_,i)=>mode==='pages'?Math.floor(count/pages)+(i<count%pages?1:0):Math.min(mode==='a4'?12:14,count-i*(mode==='a4'?12:14)))
+ return sizes
+}
+window.updatePdfInfo=()=>{
+ const count=cards.filter(d=>d.name.trim()).length
+ const sizes=plan(count)
+ $('#pdfInfo').textContent=count+' guests · '+sizes.length+' pages in one PDF.'+(sizes.includes(0)?' Unused pages will be blank. Choose 12 per sheet to save paper.':'')
+}
+$('#layout').onchange=updatePdfInfo
+updatePdfInfo()
+function exportPDF(){
+ const canvases=Array.from($('#sheet').children)
+ if(!canvases.length||canvases.length!==cards.length)return
+ const chunks=[],offsets=[0],pages=[]
+ let bytes=0,index=0
+ function put(part){chunks.push(part);bytes+=part.length}
+ function obj(id,value,stream){
+  offsets[id]=bytes;put(id+' 0 obj\n<< '+value)
+  if(stream){put(' /Length '+stream.length+' >>\nstream\n');put(stream);put('\nendstream')}
+  else put(' >>')
+  put('\nendobj\n')
+ }
+ put('%PDF-1.4\n')
+ obj(1,'/Type /Catalog /Pages 2 0 R')
+ let next=3
+ const sizes=plan(canvases.length)
+ const capacity=Math.max(...sizes)
+ const columns=capacity===1?1:capacity<=6?2:capacity<=12?3:Math.ceil(Math.sqrt(capacity*.82))
+ const rows=Math.ceil(capacity/columns)
+ const width=Math.min(330,(551-6*(columns-1))/columns,(798-6*(rows-1))/rows/1.15),height=width*1.15
+ for(const size of sizes){
+  let content='',images=''
+  for(let i=0;i<size;i++){
+   const canvas=canvases[index++],w=canvas.width,h=canvas.height
+   const rgba=canvas.getContext('2d').getImageData(0,0,w,h).data
+   const stride=Math.ceil(w/8),bits=new Uint8Array(stride*h)
+   for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4)if(rgba[k]>127)bits[y*stride+(x>>3)]|=128>>(x%8)
+   images+='/T'+i+' '+next+' 0 R '
+   obj(next++,'/Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceGray /BitsPerComponent 1 /Interpolate false',bits)
+   const x=(595.28-columns*(width+6)+6)/2+i%columns*(width+6)
+   const y=(841.89+rows*(height+6)-6)/2-height-Math.floor(i/columns)*(height+6)
+   content+='q '+[width,0,0,height,x,y].map(n=>n.toFixed(3)).join(' ')+' cm /T'+i+' Do Q\n'
+  }
+  const commands=next++
+  obj(commands,'',content||'\n')
+  pages.push(next+' 0 R')
+  obj(next++,'/Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << '+images+'>> >> /Contents '+commands+' 0 R')
+ }
+ obj(2,'/Type /Pages /Count '+pages.length+' /Kids ['+pages.join(' ')+']')
+ const start=bytes
+ put('xref\n0 '+next+'\n0000000000 65535 f \n')
+ for(const offset of offsets.slice(1))put(String(offset).padStart(10,'0')+' 00000 n \n')
+ put('trailer\n<< /Size '+next+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n')
+ download(new Blob(chunks,{type:'application/pdf'}),'New-Year-QR-tags.pdf')
+}
+$('#pdfAgain').onclick=exportPDF

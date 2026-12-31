@@ -39,3 +39,8 @@ Run npm ci, node test.mjs, node prepare-cloud.cjs and npx wrangler deploy. Use y
 ## Replies and video
 
 After unfolding a live card, guests can reply to the host or create a video status. Replies use the guest identity associated with the link. Anyone with that link can reply. The host can read the latest 500 replies in Setup. The reply is included in the locally recorded replay as a caption unless edited or cleared. Sharing or downloading the video is optional. Recording requires WebGL and browser support for canvas capture and MediaRecorder.
+
+
+## Guests and PDF tags
+
+Remove a guest with the × beside their name. Confirming removal of a shared card disables its link and printed QR. Open one guest at a time in Cards. The QR tab generates all links and a single PDF. The 14-page option spreads guests across fourteen sheets, leaving unused pages blank for smaller lists. Choose 12 or 14 tags per A4 sheet for compact printing.

@@ -34,6 +34,14 @@ article h3{font:bold 24px Georgia}
 #list input{min-width:0}#list article{overflow-wrap:anywhere}
 #chips{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 }
+#chips button{margin:2px;padding:7px 13px;overflow-wrap:anywhere}#chips button:hover{background:#ffe2d6;color:#963932}
+#list article{padding:0;overflow:hidden;margin:9px 0}#list article>details{padding:0;border:0}
+#list summary.guest{list-style:none;display:flex;align-items:center;gap:10px;padding:16px 18px}
+.guest::-webkit-details-marker{display:none}
+#list .guest h3{flex:1;margin:0;font-size:21px;overflow-wrap:anywhere}
+.guest:after{content:'+';font:24px Georgia}.guestDetails[open]>.guest:after{content:'−'}
+.guestDetails[open]>.guest{background:#eaf0de}.editor{padding:16px}
+#layout{width:100%;padding:12px;font:inherit;color:inherit;border-radius:12px;background:white;border:1px solid #cdcbb9;margin:8px 0}
 </style>
 <body class=welcome>
 <div id=lights aria-hidden=true></div>
@@ -68,7 +76,7 @@ article h3{font:bold 24px Georgia}
 <label>Default greeting for new cards<textarea id=defaultNote rows=3 maxlength=180></textarea></label>
 <label>Guest list<textarea id=bulk rows=3 placeholder="Paste names here, one per line or separated by commas"></textarea></label>
 <button id=importNames>Add names</button> <button id=jumpQR>Set up QR tags →</button><p class=small-note>Only first names appear. You can print tags before you add photos or music.</p>
-<div id=chips></div><details><summary>Save or reopen a project</summary>
+<p class=small-note>Tap a name × to remove it.</p><div id=chips></div><details><summary>Save or reopen a project</summary>
 <p>Save a backup with your photos and songs. Online drafts are private until you publish a card. Keep your project file private.</p>
 <button id=save>Save project</button><label>Open project<input type=file id=load accept=".json"></label></details>
 <details hidden><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani-new-year-2027.officexani.workers.dev/"></label></details>
@@ -79,7 +87,8 @@ article h3{font:bold 24px Georgia}
 <button class=primary id=next>Make QR tags for everyone →</button></div><section class=stage><h2>Create QR tags</h2>
 <p>You can print tags before choosing photos or music. Add files later and the same QR opens the updated card. Anyone with the link can see it. Scan or open a link, tap the glowing dot for sound, then tap the envelope and unfold the photo to read the wish.</p>
 <details id=mediaHelp hidden><button id=export>Export website ZIP</button></details>
-<button id=tags>Create links &amp; QR tags</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
+<label>PDF layout<select id=layout><option value="pages">14 A4 pages · spread guests evenly</option><option value="a4">A4 · 12 tags per sheet</option><option value="fourteen">A4 · 14 tags per sheet</option></select></label>
+<p class=small-note id=pdfInfo></p><button id=tags>Create all QR tags &amp; download PDF</button><button id=pdfAgain hidden>Download PDF again</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
 <div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
 <dialog><iframe sandbox="allow-scripts" allow="autoplay"></iframe><button onclick="this.parentElement.close()">Close preview</button></dialog>
@@ -98,7 +107,8 @@ window.refreshCardLinks=refreshCardLinks
 window.loadCloudRecords=rows=>{for(const d of rows){const i=cards.findIndex(c=>c.id===d.id);if(i>=0){$('#list').children[i].remove();cards.splice(i,1)};add(d)}saveDraft();clearTags()}
 
 function clearTags(){
- $('#chips').replaceChildren(...cards.filter(c=>c.name.trim()).map(c=>{let chip=document.createElement('span');chip.className='pill';chip.textContent=first(c.name);return chip}))
+ $('#chips').replaceChildren(...cards.filter(c=>c.name.trim()).map(c=>{let chip=document.createElement('button');chip.className='pill';chip.textContent=c.name+' ×';chip.setAttribute('aria-label','Remove '+c.name);chip.onclick=()=>removeGuest(c);return chip}))
+ $('#pdfAgain').hidden=true;window.updatePdfInfo?.()
  $('#downloadTags').hidden=$('#print').hidden=true
  $('#count').textContent='('+cards.length+')'
  $('#sheet').replaceChildren();$('#links').replaceChildren();statusEl.textContent='';saveDraft()
@@ -117,10 +127,29 @@ $('#importNames').onclick=()=>{
 function download(blob,name){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
+async function removeGuest(d){
+ const i=cards.indexOf(d)
+ if(i<0||$('#list').children[i].inert)return
+ const row=$('#list').children[i],label=d.name.trim()||'this guest'
+ if(row.querySelector('input:disabled')){alert('Wait for the file to finish loading.');return}
+ if((d.liveUrl||d.photo||d.song||d.photoRef||d.songRef||d.message!==defaults())&&!confirm('Remove '+label+' and their card?'+(d.liveUrl?' Their shared link and printed QR will stop working.':'')))return
+ row.inert=true;$('#chips').inert=true;document.querySelector('nav').inert=true
+ try{
+  if(d.liveUrl)await window.cloudCards.unpublish(d.id)
+  const index=cards.indexOf(d);if(index<0)return
+  cards.splice(index,1);row.remove();clearTags()
+  const chips=$('#chips').children
+  if(!$('#settings').hidden)(chips[Math.min(index,chips.length-1)]||$('#bulk')).focus({preventScroll:true})
+ }catch(e){row.inert=false;alert('Could not remove '+label+'. '+e.message)}finally{$('#chips').inert=false;document.querySelector('nav').inert=false}
+}
 function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  cards.push(d);clearTags()
  let el=document.createElement('article')
  el.innerHTML='<h3>Recipient card</h3><div class=card-grid><label>To · recipient<input maxlength=48 placeholder="First name"></label><label>From · this card only<input maxlength=36 placeholder="Sender’s first name"></label></div><label>Handwritten message<textarea rows=4 maxlength=180></textarea></label><details open><summary>Photo &amp; music</summary><p class=mediaStatus role=status></p><label>Cover photo (rose by default)<input type=file accept="image/png,image/jpeg,image/webp"></label><button>Clear image</button><label>Song (MP3 recommended)<input type=file accept="audio/*"></label><button>Clear song</button><label>Or paste a direct photo link<input type=url placeholder="https://…"></label><label>Or paste a direct audio link<input type=url placeholder="https://…"></label><p class=small-note>Use your own files or direct HTTPS file links that allow browser downloads. After sharing, edits to names, wishes and media automatically update the same link. Anyone with the shared card can access its media.</p></details><div class=actions><button>Preview card</button><button>Remove recipient</button></div><div class=cloud-actions><div class=actions><button data-cloud disabled>Share card</button><button data-cloud disabled>Copy link</button><button data-cloud disabled class=danger>Disable link</button></div><p class=linkbox></p></div>'
+ const wrap=document.createElement('details'),summary=document.createElement('summary'),editor=document.createElement('div')
+ wrap.className='guestDetails';summary.className='guest';editor.className='editor'
+ summary.append(el.firstElementChild);editor.append(...el.childNodes);wrap.append(summary,editor);el.append(wrap)
+ wrap.ontoggle=()=>{if(wrap.open)for(const other of document.querySelectorAll('.guestDetails[open]'))if(other!==wrap)other.open=false}
  $('#list').append(el)
  let [n,h,m,img,song,photoUrl,songUrl]=el.querySelectorAll('input,textarea'),[ci,cs,p,r,publish,copy,revoke]=el.querySelectorAll('button')
  const title=el.querySelector('h3'),link=el.querySelector('.linkbox')
@@ -129,7 +158,7 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  h.placeholder=first($('#host').value)||'Sender’s first name'
  updateTitle();link.textContent=d.liveUrl||''
  el.querySelector('.mediaStatus').textContent=d.liveUrl?'Live · Replace a photo or song here to update the same QR.':'Optional · Add files now or after printing your QR.'
- const hint=document.createElement('p');hint.className='small-note';hint.setAttribute('role','status');el.append(hint)
+ const hint=document.createElement('p');hint.className='small-note';hint.setAttribute('role','status');editor.append(hint)
  const repair=document.createElement('button')
  repair.textContent='Update existing link'
  repair.hidden=!d.liveUrl
@@ -186,10 +215,11 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  }
  }
  p.onclick=async()=>{if(!valid([d]))return;p.disabled=true;hint.textContent='Preparing preview…';try{const ready=await prepareCard(d);$('iframe').srcdoc=page(ready,true);$('dialog').showModal();hint.textContent='Preview ready.'}catch(e){hint.textContent=e.message}finally{p.disabled=false}}
- r.onclick=()=>{if(d.liveUrl){statusEl.textContent='Disable the link before removing its draft.';return}if(confirm('Remove this local draft?')){cards.splice(cards.indexOf(d),1);el.remove();clearTags()}}
+ r.onclick=()=>removeGuest(d)
+
 }
 $('dialog').onclose=()=>$('iframe').srcdoc=''
-$('#add').onclick=()=>add();if(Array.isArray(stored?.cards)&&stored.cards.length)stored.cards.filter(d=>d&&typeof d.name==='string'&&typeof d.message==='string'&&/^[a-f0-9-]{36}$/.test(d.id)).forEach(add);if(!cards.length)add()
+$('#add').onclick=()=>{add();const row=$('#list').lastElementChild;row.querySelector('details').open=true;row.querySelector('input').focus()};if(Array.isArray(stored?.cards)&&stored.cards.length)stored.cards.filter(d=>d&&typeof d.name==='string'&&typeof d.message==='string'&&/^[a-f0-9-]{36}$/.test(d.id)).forEach(add);if(!cards.length)add()
 let previousDefault=defaults()
 noteDefault.oninput=()=>{
  for(const [i,d] of cards.entries())if(!d.liveUrl&&d.message===previousDefault){
@@ -201,7 +231,7 @@ $('#host').oninput=()=>cards.forEach((d,i)=>{
  $('#list').children[i].querySelectorAll('input')[1].placeholder=first($('#host').value)||'Sender’s first name'
  if(!d.sender?.trim())window.cloudCards.textChanged(d)
 })
-document.oninput=clearTags
+document.oninput=e=>{if(e.target.id!=='layout')clearTags()}
 function valid(arr=cards){
  if($('input:disabled')||!arr.length||!first($('#host').value)||arr.some(d=>!first(d.name)||!d.message.trim())){alert('Finish loading files and fill in the names and greetings.');return false}
  for(const d of arr)for(const k of ['photoUrl','songUrl'])if(d[k]){try{const u=new URL(d[k]);if(u.protocol!=='https:'||u.username||u.password)throw Error()}catch{alert('Use valid HTTPS media URLs.');return false}}
@@ -256,10 +286,12 @@ $('#export').onclick=async()=>{
  statusEl.textContent='Keep your project JSON private. Publish only the files inside the website ZIP.'
 }
 </script>
-<script src="tags.js?v=reply3"></script><script>
+<script src="tags.js?v=tags4"></script><script>
 const front=$('#front'),main=$('main'),account=$('#account')
 const tabs=[...document.querySelectorAll('nav button')]
 function stage(i){
+ if(i===2)updatePdfInfo()
+ if(i===1)document.querySelectorAll('.guestDetails').forEach(el=>el.open=false)
  if(i===3)window.cloudCards.inbox()
  document.querySelectorAll('.stage').forEach((el,j)=>el.hidden=i!==j)
  tabs.forEach((el,j)=>el.classList.toggle('primary',i===j))
@@ -277,5 +309,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=reply3"></script></html>
+</script><script src="studio-cloud.js?v=tags4"></script></html>
 
