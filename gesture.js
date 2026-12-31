@@ -14,8 +14,8 @@ const intro=document.createElement("video");intro.id="intro-video";intro.src="in
 const introFreeze=new Image();introFreeze.id="intro-freeze";introFreeze.src="intro-final.jpg";introFreeze.alt="";introFreeze.hidden=true;body.append(introFreeze)
 // The intro waits for an intentional user gesture; same position and appearance as the envelope cue.
 const introCurtain=document.createElement('div');introCurtain.id='intro-curtain';body.append(introCurtain)
-const soundDot=document.createElement("button");soundDot.id="intro-sound-dot";soundDot.type="button";soundDot.hidden=true;soundDot.setAttribute("aria-label","Play with sound");body.append(soundDot)
-function positionIntroDot(){const r=stage.getBoundingClientRect();soundDot.style.left=(r.left+r.width/2)+'px';soundDot.style.top=Math.min(innerHeight-32,r.bottom+27)+'px'}
+const soundDot=document.createElement("button");soundDot.id="intro-sound-dot";soundDot.type="button";soundDot.hidden=true;soundDot.setAttribute("aria-label","Play greeting with sound");const introLabel=document.createElement("span");introLabel.textContent="Tap to begin";soundDot.append(introLabel);body.append(soundDot)
+function positionIntroDot(){const r=stage.getBoundingClientRect();soundDot.style.left=(r.left+r.width/2)+'px';soundDot.style.top=Math.min(innerHeight-76,r.bottom+27)+'px'}
 window.addEventListener('resize',positionIntroDot)
 soundDot.addEventListener("click",enableIntroSound)
 let introBGMStarted=false,introFadeFrame=0,introHadVideo=false
@@ -65,8 +65,19 @@ async function revealBridge(){
  bridgeRevealed=true;if(!gpu)paint();refreshAmbience()
  await tween(1,0,850,v=>blackout.style.opacity=v)
 }
+const interactionHint=document.createElement('button')
+interactionHint.id='interaction-hint'
+interactionHint.type='button'
+interactionHint.hidden=true
+interactionHint.setAttribute('aria-live','polite')
+body.append(interactionHint)
+interactionHint.addEventListener('click',()=>advance())
 function cue(){
  clearTimeout(timer)
+ const label=step===0?(firstNameShown?'Tap to open the envelope':'Tap to turn over'):step===2?'Tap or swipe up to open the card':'Tap to close the card'
+ if(interactionHint.textContent!==label)interactionHint.textContent=label
+ interactionHint.hidden=!body.classList.contains('intro-done')||busy||!!start||!!bridgeDrag
+
  body.classList.toggle('waiting',!busy&&!start&&step!==3)
  stage.setAttribute('aria-label',step===0?(firstNameShown?'Open the envelope for '+who:'Turn over to see the recipient'):step===2?'Swipe up to unfold; swipe down to return to envelope':'Swipe down to close the greeting')
  if(step!==0||firstNameShown||busy||start||bridgeDrag||document.hidden||!introFinished||!body.classList.contains('intro-done'))return

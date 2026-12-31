@@ -28,3 +28,6 @@ assert(!gesture.includes('intro.muted=true'))
 assert(read('studio.html').includes('Preview card')&&read('studio-cloud.js').includes('google.accounts.id'))
 assert(read('worker.mjs').includes('jwtVerify')&&read('view.html').includes('/greeting?id='))
 
+
+for(const label of ['Tap to begin','Tap to turn over','Tap to open the envelope','Tap or swipe up to open the card','Tap to close the card'])assert(html.includes(label),label)
+assert(html.includes('#interaction-hint[hidden]')&&gesture.includes("interactionHint.addEventListener('click',()=>advance())"))
