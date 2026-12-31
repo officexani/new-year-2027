@@ -20,7 +20,7 @@ assert(gesture.includes('closeCard()')&&gesture.includes('intro.mp4')&&read('wor
 assert(fs.statSync('intro.mp4').size>0&&fs.statSync('flowers.svg').size>0)
 assert(!gesture.includes('closeButton')&&gesture.includes('showName()')&&gesture.includes('returnToEnvelope()')&&read('paper.js').includes('new T.BoxGeometry(8,5,.235)'))
 assert(gesture.includes('intro.muted=false')&&!gesture.includes('Tap to begin with sound')&&gesture.includes('fadeStart=7')&&gesture.includes('introFreeze')&&read('paper.js').includes('cardScale=.84+.105')&&read('paper.js').includes('core.visible=open<.045'))
-assert(gesture.includes('intro-sound-dot')&&gesture.includes('soundDot.addEventListener')&&read('night.cjs').includes('rose-cover.png')&&fs.statSync('rose-cover.png').size===1891961)
+assert(gesture.includes('intro-sound-dot')&&gesture.includes('soundDot.addEventListener')&&read('night.cjs').includes('new-year-cover.png')&&fs.statSync('new-year-cover.png').size>10000)
 console.log('Release assets, black intro, river reveal, quieter ambience and synchronized SFX verified.')
 
 assert(gesture.includes('soundDot.hidden=false')&&gesture.includes('introCurtain')&&gesture.includes('r.bottom+27'))

@@ -120,7 +120,7 @@ document.fonts.ready.then(fit);addEventListener('resize',()=>{paint();fit()});pa
 .picture img{width:91%;height:89%;object-fit:contain}
 </style>
 <script>
-data.photo ||= /*FLOWER_ART*/; if(data.photo){
+data.photo ||= /*DEFAULT_COVER*/; if(data.photo){
  let face=$('.front'),im=new Image();im.src=data.photo;im.alt='New Year photo'
  face.classList.add('picture');face.replaceChildren(im)
 }
