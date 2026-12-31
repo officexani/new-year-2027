@@ -30,8 +30,8 @@ async function openPhotoStage(){
  if(!window.indexedDB)return null
  return new Promise(resolve=>{
   let request
-  try{request=indexedDB.open('new-year-photo-import-v2',1)}catch{return resolve(null)}
-  request.onupgradeneeded=()=>{request.result.createObjectStore('files')}
+  try{request=indexedDB.open('new-year-photo-import-v2',3)}catch{return resolve(null)}
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');const pending=db.objectStoreNames.contains('pending')?request.transaction.objectStore('pending'):db.createObjectStore('pending',{keyPath:'uploadId'});if(!pending.indexNames.contains('cardId'))pending.createIndex('cardId','cardId')}
   request.onerror=request.onblocked=()=>resolve(null)
   request.onsuccess=()=>{
    const db=request.result
@@ -41,18 +41,51 @@ async function openPhotoStage(){
   }
  })
 }
-function stageRequest(db,mode,operation){
+function stageRequest(db,mode,operation,table='files'){
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction('files',mode),request=operation(tx.objectStore('files'))
+  const tx=db.transaction(table,mode),request=operation(tx.objectStore(table))
   tx.oncomplete=()=>resolve(request.result)
   tx.onerror=tx.onabort=()=>reject(tx.error||request.error||Error('Temporary photo storage unavailable'))
  })
 }
+
+async function photoCheckpoint(card,slide,db){
+ if(!db)return false
+ try{await stageRequest(db,'readwrite',store=>store.put({cardId:card.id,uploadId:slide.uploadId,photo:slide.photo,created:Date.now()}),'pending');return true}catch{return false}
+}
+async function forgetPhotoCheckpoints(ids){
+ if(!ids.length)return
+ const db=await openPhotoStage();if(!db)return
+ try{await stageRequest(db,'readwrite',store=>{let last;for(const id of ids)last=store.delete(id);return last},'pending')}catch{}finally{db.close()}
+}
+function forgetPhotoCheckpoint(id){if(id)return forgetPhotoCheckpoints([id])}
+async function recoverPhotos(d){
+ const db=await openPhotoStage();if(!db)return 0
+ try{
+  const records=await stageRequest(db,'readonly',store=>store.index('cardId').getAll(d.id),'pending')
+  const existing=new Set((d.slides||[]).map(s=>s.photoRef||s.uploadId))
+  let recovered=0
+  for(const r of records.filter(r=>r.cardId===d.id).sort((a,b)=>a.created-b.created)){
+   if(existing.has(r.uploadId)){await stageRequest(db,'readwrite',store=>store.delete(r.uploadId),'pending');continue}
+   if(d.slides.length>=MAX_SLIDES)break
+   if(d.slides.some(s=>s.photo===r.photo)){await stageRequest(db,'readwrite',store=>store.delete(r.uploadId),'pending');continue}
+   d.slides.push({photo:r.photo,uploadId:r.uploadId});existing.add(r.uploadId);recovered++
+  }
+  return recovered
+ }catch{return 0}finally{db.close()}
+}
+async function decodeSelection(file,review){
+ // Decode directly from the native File first; no full batch of original photos is kept in RAM.
+ try{return await decodePickedPhoto(file,review)}catch{}
+ const blob=await copyPickedPhoto(file)
+ return decodePickedPhoto(blob,review)
+}
+
 async function decodePickedPhoto(blob,review=false){
  // Resize large files during decode where supported, rather than keeping a full-resolution
  // bitmap for every gallery photo. Fall back to the browser's separate <img> decoder.
  if(typeof createImageBitmap==='function'){
-  const opts=blob.size>500000&&!review?{resizeWidth:1440,resizeQuality:'medium'}:{}
+  const opts=blob.size>500000&&!review?{resizeWidth:960,resizeQuality:'medium'}:{}
   try{
    const image=await createImageBitmap(blob,opts)
    if(!image.width||!image.height){image.close();throw Error('Empty image')}
@@ -122,9 +155,9 @@ function setupSlides(editor,d){
  d.slides??=[]
  const box=document.createElement('div')
  editor.querySelector('details').after(box)
- box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><label>Select photos (up to 100 at once)<input type=file multiple accept="image/*"></label><button type=button data-browse>Browse device files (if gallery fails)</button><input type=file multiple data-files hidden style="display:none"><label style="display:flex;align-items:center;gap:10px"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Adjust each photo manually (optional)</label><p class="small-note" role="status"></p><details data-errors hidden><summary>Photos that could not be added</summary><ul style="overflow-wrap:anywhere"></ul></details><div style="display:flex;gap:12px;overflow:auto"></div></div>'
- const [toggle,picker,browsePicker,manual]=box.querySelectorAll('input'),area=box.lastChild,list=area.lastChild,status=area.querySelector('p'),browse=area.querySelector('[data-browse]'),errors=area.querySelector('[data-errors]')
- let importing=false
+ box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><button type=button data-browse>Choose photos from device files (up to 100)</button><input type=file multiple data-files hidden style="display:none"><label>Or select from gallery<input type=file multiple accept="image/*"></label><p class="small-note">If your phone limits a selection, add another batch. Previously added photos stay in the list.</p><label style="display:flex;align-items:center;gap:10px"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Adjust each photo manually (optional)</label><p class="small-note" role="status"></p><details data-errors hidden><summary>Photos that could not be added</summary><ul style="overflow-wrap:anywhere"></ul></details><div style="display:flex;gap:12px;overflow:auto"></div></div>'
+ const [toggle,browsePicker,picker,manual]=box.querySelectorAll('input'),area=box.lastChild,list=area.lastChild,status=area.querySelector('[role=status]'),browse=area.querySelector('[data-browse]'),errors=area.querySelector('[data-errors]')
+ let importing=false,restoring=true
  toggle.checked=!!d.slideshow
  function render(){
   area.hidden=!d.slideshow
@@ -146,61 +179,59 @@ function setupSlides(editor,d){
     b.textContent=label;b.onclick=()=>{action();change()};item.append(b)
    }
    if(i)button('Move left',()=>d.slides.splice(i-1,0,...d.slides.splice(i,1)))
-   button('Remove',()=>d.slides.splice(i,1))
+   button('Remove',()=>{forgetPhotoCheckpoint(s.uploadId);d.slides.splice(i,1)})
   })
   mapSlides(pending,async({s,img})=>{try{await window.cloudCards.hydrate(s,'photo');if(img.isConnected)img.src=s.photo}catch{img.alt='Reopen to retry'}})
  }
  function change(){render();window.cloudCards.textChanged(d);clearTags()}
  editor.parentElement.addEventListener('toggle',()=>{if(editor.parentElement.open)render()})
- toggle.onchange=()=>{d.slideshow=toggle.checked;change();if(d.slideshow&&!d.slides.length)picker.click()}
+ toggle.onchange=()=>{d.slideshow=toggle.checked;change();if(d.slideshow&&!d.slides.length)browsePicker.click()}
  browse.onclick=()=>browsePicker.click()
  async function importSelection(input){
-  if(importing)return
-  const files=[...input.files],batch=[],failed=[];let duplicates=0
+  if(importing||restoring)return
+  const files=[...input.files],failed=[];let duplicates=0,added=0,checkpointFailed=0
   if(!files.length)return
-  if(files.length+d.slides.length>MAX_SLIDES){input.value='';return alert('Choose up to '+(MAX_SLIDES-d.slides.length)+' more photos.')}
+  if(files.length>MAX_SLIDES){input.value='';return alert('Choose up to 100 photos at a time.')}
   const review=manual.checked
   importing=true;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=true
   errors.hidden=true;errors.querySelector('ul').replaceChildren()
-  let db,keys=[],captured=0
-  const batchId=crypto.randomUUID()
+  let db
   try{
    db=await openPhotoStage()
-   if(db){
-    // Stage only in local, temporary storage, bounded to four reads at a time.
-    // The original input stays selected throughout the whole import.
-    await mapSlides(files,async(f,i)=>{
-     const key=batchId+':'+i
-     try{const blob=await copyPickedPhoto(f);await stageRequest(db,'readwrite',store=>store.put({blob,created:Date.now()},key));keys[i]=key}catch{}
-     status.textContent='Reading '+(++captured)+' / '+files.length+' photos...'
-    })
-   }
    const existing=new Set(d.slides.map(s=>s.photo).filter(Boolean))
+   for(const slide of d.slides){
+    if(!slide.photo&&slide.photoRef)try{await window.cloudCards.hydrate(slide,'photo');if(slide.photo)existing.add(slide.photo)}catch{}
+   }
    for(const [i,f] of files.entries()){
-    status.textContent='Preparing '+(i+1)+' / '+files.length+' photos...'
+    if(d.slides.length>=MAX_SLIDES)break
+    status.textContent='Preparing '+(i+1)+' / '+files.length+' - '+d.slides.length+' kept in list...'
     await new Promise(resolve=>setTimeout(resolve,0))
     let decoded
     try{
-     let blob
-     if(keys[i])try{blob=(await stageRequest(db,'readonly',store=>store.get(keys[i])))?.blob}catch{}
-     if(!blob)blob=await copyPickedPhoto(f)
-     decoded=await decodePickedPhoto(blob,review)
+     decoded=await decodeSelection(f,review)
      const photo=review?await cropSlide(decoded.image,i+1,files.length):autoFrameSlide(decoded.image)
-     if(photo){if(existing.has(photo))duplicates++;else{batch.push({photo});existing.add(photo)}}
+     if(photo){
+      if(existing.has(photo))duplicates++
+      else{
+       const slide={photo,uploadId:crypto.randomUUID()}
+       if(!await photoCheckpoint(d,slide,db))checkpointFailed++
+       d.slides.push(slide);existing.add(photo);added++
+       window.cloudCards.textChanged(d)
+       if(added%15===0){render();clearTags()}
+      }
+     }
     }catch(e){failed.push({name:f.name,message:e?.message||'Unknown image error'})}
-    finally{
-     decoded?.release()
-     if(keys[i])try{await stageRequest(db,'readwrite',store=>store.delete(keys[i]))}catch{}
-    }
+    finally{decoded?.release()}
    }
-   if(batch.length){d.slides.push(...batch);change()}
   }finally{
-   if(db){try{await stageRequest(db,'readwrite',store=>{for(const key of keys.filter(Boolean))store.delete(key);return store.get(batchId)})}catch{}db.close()}
+   db?.close()
    input.value='';importing=false;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=false;render()
   }
+  if(added)clearTags()
+  if(checkpointFailed)status.textContent=d.slides.length+' photos added; local recovery unavailable. Keep this page open until online saving finishes.'
   if(duplicates&&!failed.length)status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos. '+duplicates+' already-added photo(s) skipped.'
   if(failed.length){
-   status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos added. '+failed.length+' could not be read or decoded. Try Browse device files (choose the JPGs from your phone folders).'
+   status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos kept. '+failed.length+' could not be opened. Choose only the missing photos from device files in another batch; this list will stay.'
    errors.hidden=false
    for(const f of failed){const li=document.createElement('li');li.textContent=f.name+' - '+f.message;errors.querySelector('ul').append(li)}
   }
@@ -208,6 +239,8 @@ function setupSlides(editor,d){
  picker.onchange=()=>importSelection(picker)
  browsePicker.onchange=()=>importSelection(browsePicker)
  render()
+ picker.disabled=browsePicker.disabled=browse.disabled=true
+ recoverPhotos(d).then(count=>{restoring=false;picker.disabled=browsePicker.disabled=browse.disabled=false;if(count){d.slideshow=true;toggle.checked=true;change();status.textContent='Recovered '+count+' unfinished photos. Saving online.'}else render()})
 }
 function cropSlide(image,index,total){
  return new Promise(resolve=>{

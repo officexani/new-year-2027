@@ -4,8 +4,8 @@ let token='',revision=0,dirty=false,busy=false,timer,sequence=0
 function report(text){status.textContent=text}
 async function request(action,fields={}){
  const res=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
- const data=await res.json()
- if(!res.ok)throw Error(data.error||'Could not save your changes.')
+ const data=await res.json().catch(()=>null)
+ if(!res.ok||!data){const e=Error(data?.error||('Connection/server error ('+res.status+'). Your selected photos are kept for retry.'));e.status=res.status;throw e}
  return data
 }
 let known=new Set()
@@ -34,9 +34,16 @@ async function storeMedia(d){
    d[k]=imported[k]
   }
   if(!d[k]||d[k+'Ref'])continue
-  const id=crypto.randomUUID(),value=d[k]
+  const id=d.uploadId||crypto.randomUUID(),value=d[k]
   note(d,'Uploading '+k+' to Cloudflare…')
-  await request('putMedia',{id,value})
+  for(let attempt=0;;attempt++){
+   try{await request('putMedia',{id,value});break}catch(e){
+    if(e.status===401||e.status===403||attempt===2)throw e
+    if(d.uploadId)try{const {project}=await request('getMedia',{id});if(project===value)break}catch{}
+    if(e.status&&e.status<500&&e.status!==409&&e.status!==429)throw e
+    await new Promise(resolve=>setTimeout(resolve,500*2**attempt))
+   }
+  }
   if(d[k]===value)d[k+'Ref']=id
  }
 }
@@ -51,6 +58,9 @@ async function persist(){
  const rows=cards.map(({photo,song,slides,...d})=>({...d,slides:(slides||[]).map(({photoRef})=>({photoRef}))}))
  const result=await request('save',{revision,project:{host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards:rows}})
  revision=result.revision
+ const savedUploads=[]
+ for(const d of cards)for(const slide of d.slides||[])if(slide.photoRef&&slide.uploadId){savedUploads.push(slide.uploadId);delete slide.uploadId}
+ await forgetPhotoCheckpoints(savedUploads)
  const current=refs(rows)
  for(const id of known)if(!current.has(id))request('removeMedia',{id}).catch(()=>{})
  known=current

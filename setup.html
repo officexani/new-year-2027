@@ -90,7 +90,7 @@ article h3{font:bold 24px Georgia}
 <p class=small-note id=pdfInfo></p><button id=tags>Create all QR tags &amp; download PDF</button><button id=pdfAgain hidden>Download PDF again</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
 <div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
-<script src="slides.js?v=100photos2"></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
+<script src="slides.js?v=100photos3"></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
 <script>
 const $=s=>document.querySelector(s),first=s=>s.trim().split(/\s+/)[0],statusEl=$('#status')
 const standard='I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.'
@@ -362,5 +362,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=100photos1"></script></html>
+</script><script src="studio-cloud.js?v=100photos2"></script></html>
 
