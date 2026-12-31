@@ -1,29 +1,81 @@
+const MAX_SLIDES=100,SLIDE_DATA_LIMIT=95000
+async function mapSlides(rows,work,parallel=4){
+ let next=0
+ await Promise.all(Array.from({length:Math.min(parallel,rows.length)},async()=>{
+  while(next<rows.length){const i=next++;await work(rows[i],i)}
+ }))
+}
+function encodeSlideCanvas(source,limit=SLIDE_DATA_LIMIT){
+ const c=document.createElement('canvas'),g=c.getContext('2d')
+ let width=Math.min(1080,source.width)
+ while(width>=160){
+  c.width=width;c.height=Math.round(width*1.25)
+  g.drawImage(source,0,0,c.width,c.height)
+  for(const quality of [.84,.72,.60,.48,.36]){
+   let data=c.toDataURL('image/webp',quality)
+   if(!data.startsWith('data:image/webp'))data=c.toDataURL('image/jpeg',quality)
+   if(data.length<=limit)return data
+  }
+  width=Math.floor(width*.78)
+ }
+ throw Error('Could not compress this photo enough. Choose a smaller file.')
+}
+function autoFrameSlide(image){
+ const c=document.createElement('canvas');c.width=Math.max(160,Math.min(720,Math.ceil(Math.max(image.width,image.height*.8))));c.height=Math.round(c.width*1.25)
+ const g=c.getContext('2d'),scale=Math.min(c.width/image.width,c.height/image.height)
+ const w=image.width*scale,h=image.height*scale
+ g.fillStyle='#101217';g.fillRect(0,0,c.width,c.height)
+ g.drawImage(image,(c.width-w)/2,(c.height-h)/2,w,h)
+ return encodeSlideCanvas(c)
+}
+async function fitSlideshowBudget(card){
+ if(!card.slides?.length||JSON.stringify(card).length<=16000000)return
+ const available=15900000-JSON.stringify({...card,slides:[]}).length
+ const each=Math.min(SLIDE_DATA_LIMIT,Math.floor(available/card.slides.length)-4)
+ if(each<12000)throw Error('The cover photo or song is too large for this slideshow. Choose a smaller one.')
+ const result=[]
+ for(const src of card.slides){
+  if(src.length<=each){result.push(src);continue}
+  const image=await createImageBitmap(await (await fetch(src)).blob())
+  try{
+   const c=document.createElement('canvas');c.width=Math.max(160,Math.min(720,Math.ceil(Math.max(image.width,image.height*.8))));c.height=Math.round(c.width*1.25)
+   const g=c.getContext('2d'),scale=Math.min(c.width/image.width,c.height/image.height)
+   const w=image.width*scale,h=image.height*scale
+   g.fillStyle='#101217';g.fillRect(0,0,c.width,c.height)
+   g.drawImage(image,(c.width-w)/2,(c.height-h)/2,w,h)
+   result.push(encodeSlideCanvas(c,each))
+  }finally{image.close()}
+ }
+ card.slides=result
+}
 function slideImages(d){
  if(!d.slideshow)return []
- if(!d.slides?.length||d.slides.some(s=>!s.photo))throw Error('Add slideshow photos before sharing.')
+ if(!d.slides?.length||d.slides.length>MAX_SLIDES||d.slides.some(s=>!s.photo))throw Error('Add slideshow photos before sharing.')
  return d.slides.map(s=>s.photo)
 }
 function setupSlides(editor,d){
  d.slides??=[]
  const box=document.createElement('div')
  editor.querySelector('details').after(box)
- box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><label>Add photos · up to 10<input type=file multiple accept="image/*"></label><p class="small-note"></p><div style="display:flex;gap:12px;overflow:auto"></div></div>'
- const [toggle,picker]=box.querySelectorAll('input'),area=box.lastChild,list=area.lastChild
+ box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><label>Select photos (up to 100 at once)<input type=file multiple accept="image/*"></label><label style="display:flex;align-items:center;gap:10px"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Adjust each photo manually (optional)</label><p class="small-note" role="status"></p><div style="display:flex;gap:12px;overflow:auto"></div></div>'
+ const [toggle,picker,manual]=box.querySelectorAll('input'),area=box.lastChild,list=area.lastChild,status=area.querySelector('p')
+ let importing=false
  toggle.checked=!!d.slideshow
  function render(){
   area.hidden=!d.slideshow
   list.replaceChildren()
   if(area.hidden)return
-  area.querySelector('p').textContent=d.slides.length?d.slides.length+' of 10 · Photos play in this order.':'Choose one or more photos to start.'
-  picker.hidden=d.slides.length>=10
+  if(!importing)status.textContent=d.slides.length?d.slides.length+' of '+MAX_SLIDES+' photos. Play in this order.':'Select multiple photos, then confirm once. Photos are automatically fitted and compressed.'
+  picker.hidden=d.slides.length>=MAX_SLIDES
+  const pending=[]
   d.slides.forEach((s,i)=>{
    const item=document.createElement('div'),img=new Image()
    item.style.flex='0 0 112px'
    img.style.cssText='width:100%;aspect-ratio:4/5;border-radius:10px'
-   img.alt='Photo '+(i+1)
+   img.alt='Photo '+(i+1);img.loading='lazy'
    item.append(img);list.append(item)
    if(s.photo)img.src=s.photo
-   else if(editor.parentElement.open)window.cloudCards.hydrate(s,'photo').then(()=>img.src=s.photo).catch(()=>img.alt='Reopen to retry')
+   else if(editor.parentElement.open)pending.push({s,img})
    function button(label,action){
     const b=document.createElement('button')
     b.textContent=label;b.onclick=()=>{action();change()};item.append(b)
@@ -31,24 +83,36 @@ function setupSlides(editor,d){
    if(i)button('Move left',()=>d.slides.splice(i-1,0,...d.slides.splice(i,1)))
    button('Remove',()=>d.slides.splice(i,1))
   })
+  mapSlides(pending,async({s,img})=>{try{await window.cloudCards.hydrate(s,'photo');if(img.isConnected)img.src=s.photo}catch{img.alt='Reopen to retry'}})
  }
  function change(){render();window.cloudCards.textChanged(d);clearTags()}
  editor.parentElement.addEventListener('toggle',()=>{if(editor.parentElement.open)render()})
  toggle.onchange=()=>{d.slideshow=toggle.checked;change();if(d.slideshow&&!d.slides.length)picker.click()}
  picker.onchange=async()=>{
-  const files=[...picker.files],batch=[]
+  if(importing)return
+  const files=[...picker.files],batch=[],failed=[]
   picker.value=''
-  if(files.length+d.slides.length>10)return alert('Choose up to '+(10-d.slides.length)+' more photos.')
-  for(const [i,f] of files.entries()){
-   let image
-   try{
-    image=await createImageBitmap(f)
-    const photo=await cropSlide(image,i+1,files.length)
-    if(photo)batch.push({photo})
-   }catch{alert('Could not open '+f.name+'. Try a JPEG or PNG.')}
-   finally{image?.close()}
+  if(!files.length)return
+  if(files.length+d.slides.length>MAX_SLIDES)return alert('Choose up to '+(MAX_SLIDES-d.slides.length)+' more photos.')
+  const review=manual.checked
+  importing=true;picker.disabled=toggle.disabled=manual.disabled=true
+  try{
+   for(const [i,f] of files.entries()){
+    status.textContent='Preparing '+(i+1)+' / '+files.length+' photos...'
+    await new Promise(resolve=>setTimeout(resolve,0))
+    let image
+    try{
+     image=await createImageBitmap(f)
+     const photo=review?await cropSlide(image,i+1,files.length):autoFrameSlide(image)
+     if(photo)batch.push({photo})
+    }catch{failed.push(f.name)}
+    finally{image?.close()}
+   }
+   if(batch.length){d.slides.push(...batch);change()}
+  }finally{
+   importing=false;picker.disabled=toggle.disabled=manual.disabled=false;render()
   }
-  if(batch.length){d.slides.push(...batch);change()}
+  if(failed.length)status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos added. Could not open '+failed.length+' file(s); try JPEG or PNG.'
  }
  render()
 }
@@ -88,7 +152,8 @@ function cropSlide(image,index,total){
   slider.oninput=e=>{e.stopPropagation();adjust(+slider.value)}
   modal.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>modal.close(i?'use':'skip'))
   modal.onclose=()=>{
-   const photo=modal.returnValue==='use'?c.toDataURL('image/webp',.88):null
+   let photo=null
+   try{if(modal.returnValue==='use')photo=encodeSlideCanvas(c)}catch{}
    modal.remove();resolve(photo)
   }
   modal.showModal();draw()

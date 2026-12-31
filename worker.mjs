@@ -4,6 +4,7 @@ const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/cert
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
 const error=(message,status=400)=>reply({error:message},status)
 const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)
+export const validSlides=slides=>Array.isArray(slides)&&slides.length<=100&&slides.every(x=>typeof x==='string'&&/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))
 const slugFor=name=>name.normalize('NFC').trim().split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60)||'guest'
 const reserved=new Set(['demo','setup','studio','view','index','404','new-year-2027','client','reply','greeting','manage','resolve'])
 export default {
@@ -56,7 +57,7 @@ export default {
    if(!v||!['name','host','message'].every(k=>typeof v[k]==='string'&&v[k].length<=180)||JSON.stringify(v).length>16000000)return error('Invalid greeting')
    if([v.name,v.host,v.message].join('').length>320)return error('Greeting too long')
    if(v.photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.photo))return error('Choose a PNG, JPEG or WebP photo')
-   if(v.slides!==undefined&&(!Array.isArray(v.slides)||v.slides.length>10||v.slides.some(x=>typeof x!=='string'||!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))))return error('Invalid slideshow')
+   if(v.slides!==undefined&&!validSlides(v.slides))return error('Invalid slideshow')
    if(v.song&&!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v.song))return error('Choose an audio file')
    d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl','photo','song'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
    if(['howrah','city','aurora','beacon','sail','camp','dawn','sikkim','sunset'].includes(v.theme))d.card.theme=v.theme

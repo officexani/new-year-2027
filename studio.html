@@ -90,7 +90,7 @@ article h3{font:bold 24px Georgia}
 <p class=small-note id=pdfInfo></p><button id=tags>Create all QR tags &amp; download PDF</button><button id=pdfAgain hidden>Download PDF again</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
 <div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
-<script src=slides.js></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
+<script src="slides.js?v=100photos1"></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
 <script>
 const $=s=>document.querySelector(s),first=s=>s.trim().split(/\s+/)[0],statusEl=$('#status')
 const standard='I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.'
@@ -291,7 +291,7 @@ window.readPreview=(key,tab)=>{
 }
 const mediaCache=new WeakMap()
 async function prepareCard(d){
- if(d.slideshow)for(const s of d.slides||[])await window.cloudCards.hydrate(s,'photo')
+ if(d.slideshow)await mapSlides(d.slides||[],s=>window.cloudCards.hydrate(s,'photo'))
  for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)
  const ready={...d}
  const cache=mediaCache.get(d)||{};mediaCache.set(d,cache)
@@ -319,7 +319,7 @@ function page(d,preview){
  return template.replace(/land-[a-z]+\.png|intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
 }
 function extension(s){return ({mp4:'.m4a','x-m4a':'.m4a',wav:'.wav' ,ogg:'.ogg',webm:'.webm','x-wav':'.wav',aac:'.aac',flac:'.flac'})[s.split(';')[0].split('/')[1]]||'.mp3'}
-$('#save').onclick=async()=>{try{for(const d of cards)for(const s of d.slides||[])await window.cloudCards.hydrate(s,'photo');for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
+$('#save').onclick=async()=>{try{for(const d of cards)await mapSlides(d.slides||[],s=>window.cloudCards.hydrate(s,'photo'));for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
 $('#load').onchange=async e=>{
  try{
  let j=JSON.parse(await e.target.files[0].text())
@@ -362,5 +362,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=scenes1"></script></html>
+</script><script src="studio-cloud.js?v=100photos1"></script></html>
 

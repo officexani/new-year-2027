@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
-import {Room} from './worker.mjs'
+import {Room,validSlides} from './worker.mjs'
 const db=new DatabaseSync(':memory:')
 const storage={transactionSync:f=>f(),sql:{exec(q,...args){const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}}
 const room=new Room({storage})
@@ -47,3 +47,14 @@ await send({action:'save',revision:imported.revision,project})
 assert.equal((await (await send({action:'load',importBatch:demoBatch})).json()).project.cards.length,1)
 console.log('Private draft merge passed')
 
+
+const photos=Array.from({length:100},()=> 'data:image/webp;base64,'+'A'.repeat(90000))
+assert(validSlides(photos))
+assert(!validSlides([...photos,photos[0]]))
+assert(!validSlides(['https://example.org/photo.jpg']))
+const album={name:'Album',host:'Host',message:'Happy New Year',slides:photos}
+assert(JSON.stringify(album).length<16000000)
+db.exec('DELETE FROM chunks')
+assert.equal((await send({action:'publish',card:album})).status,200)
+assert.deepEqual((await (await room.fetch(new Request('https://room/read'))).json()).slides,photos)
+console.log('100-photo slideshow validation and snapshot test passed')

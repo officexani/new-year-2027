@@ -15,10 +15,13 @@ function note(d,text){
  const el=$('#list').children[cards.indexOf(d)]?.querySelector('.mediaStatus')
  if(el)el.textContent=text
 }
+const hydration=new WeakMap()
 async function hydrate(d,k){
  const id=d[k+'Ref']
  if(!id||d[k])return
- const {project}=await request('getMedia',{id})
+ let pending=hydration.get(d);if(!pending){pending=new Map();hydration.set(d,pending)}
+ if(!pending.has(id)){const task=request('getMedia',{id}).finally(()=>pending.delete(id));pending.set(id,task)}
+ const {project}=await pending.get(id)
  if(!project)throw Error('Could not restore '+k+'. Choose the file again.')
  if(d[k+'Ref']===id)d[k]=project
 }
@@ -43,7 +46,7 @@ async function persist(){
  busy=true;save.disabled=true;report('Saving…')
  const before=sequence
  try{
- for(const d of cards){await storeMedia(d);for(const slide of d.slides||[])await storeMedia(slide)}
+ for(const d of cards){await storeMedia(d);const slides=d.slides||[];let done=0;await mapSlides(slides,async slide=>{await storeMedia(slide);if(slides.length)note(d,'Saving slideshow photos '+(++done)+' / '+slides.length+'.')})}
  if(before!==sequence){timer=setTimeout(persist,500);return}
  const rows=cards.map(({photo,song,slides,...d})=>({...d,slides:(slides||[]).map(({photoRef})=>({photoRef}))}))
  const result=await request('save',{revision,project:{host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards:rows}})
@@ -101,7 +104,8 @@ const api=window.cloudCards={authorized:false,hydrate,
  async publish(d,host,explicit=true){
  const ready=await prepareCard(d)
  const card={name:first(d.name),theme:d.theme,host,message:d.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
- if(JSON.stringify(card).length>16000000)throw Error('Choose a smaller photo or song. Keep the combined files below 11 MB.')
+ await fitSlideshowBudget(card)
+ if(JSON.stringify(card).length>16000000)throw Error('Choose a smaller cover photo or song. Keep the combined files below 11 MB.')
  const result=await request('publish',{id:d.id,card,named:explicit||d.liveUrl?.startsWith('https://aniruddhamistry.in/')})
  if(result.url)return result.url
  return location.origin+'/view.html?id='+d.id
