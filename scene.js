@@ -1,7 +1,8 @@
 let raf,view=0,burst=()=>{},orbit=()=>{}
 const scenery=new Image()
 scenery.onload=()=>paint()
-function loadFallback(){if(!scenery.src)scenery.src='hooghly.png'}
+const landFallback={'city': 'land-city.png', 'aurora': 'land-aurora.png', 'camp': 'land-camp.png', 'dawn': 'land-dawn.png', 'sikkim': 'land-sikkim.png', 'sunset': 'land-sunset.png', 'sail': 'land-sail.png', 'beacon': 'land-beacon.png'}
+function loadFallback(){if(!scenery.src)scenery.src=Object.hasOwn(landFallback,data.theme)?landFallback[data.theme]:'hooghly.png'}
 function paint(){
  loadFallback()
  cancelAnimationFrame(raf)
@@ -134,7 +135,12 @@ function paint(){
  function frame(time){
  if(!bridgeRevealed){g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,w,h);shots=[];last=-1;if(!still)raf=requestAnimationFrame(frame);return}
  if(bridgeLocked()){if(goal!==0||view!==0){goal=view=0;drawBridge(view)}}else if(Math.abs(goal-view)>.001){view+=.24*(goal-view);drawBridge(view)}
- g.drawImage(bg,0,0,w,h);water(time)
+ if(Object.hasOwn(landFallback,data.theme)){
+  if(scenery.naturalWidth){
+   const ratio=Math.max(w/scenery.width,h/scenery.height)
+   g.drawImage(scenery,(w-scenery.width*ratio)/2,0,scenery.width*ratio,scenery.height*ratio)
+  }
+ }else{g.drawImage(bg,0,0,w,h);water(time)}
  if(!fireworksActive){shots=[];last=-1;if(!still)raf=requestAnimationFrame(frame);return}
  if(last<0){last=time;launch(time-780,w*.17,deck*.26);launch(time-650,w*.82,deck*.32)}
  if(time-last>1050){last=time;side*=-1;launch(time,w*(.5+side*(.26+r()*.12)),deck*(.22+r()*.27))}

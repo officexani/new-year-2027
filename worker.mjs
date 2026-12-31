@@ -59,7 +59,7 @@ export default {
    if(v.slides!==undefined&&(!Array.isArray(v.slides)||v.slides.length>10||v.slides.some(x=>typeof x!=='string'||!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))))return error('Invalid slideshow')
    if(v.song&&!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v.song))return error('Choose an audio file')
    d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl','photo','song'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
-   if(['howrah','city','aurora','beacon','sail'].includes(v.theme))d.card.theme=v.theme
+   if(['howrah','city','aurora','beacon','sail','camp','dawn','sikkim','sunset'].includes(v.theme))d.card.theme=v.theme
    if(v.slides?.length)d.card.slides=v.slides
   }
   delete d.importBatch

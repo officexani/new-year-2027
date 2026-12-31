@@ -24,6 +24,7 @@ function ambient(){
  if(!ctx||ambientSources.length)return
  // A shallow, gently lapping river: irregular swell and tiny hiss of water on the bank.
  const river=loopEdges(sfxBuffer(17,(t,w,l,m,s)=>{
+  if(data.theme==='camp')return .32*w+.44*(m-l)+.68*l+.12*Math.sin(t*8)*m
   const swell=.50+.27*Math.sin(t*2.15+.45*Math.sin(t*.92))+.18*Math.sin(t*3.27+2)
   const lap=Math.pow(Math.max(0,Math.sin(t*3.7+.85*Math.sin(t*.59))),4)
   return l*(2.0+swell*2.4)+(m-l)*(.16+.7*lap)+w*.035*lap+s*2
@@ -51,7 +52,11 @@ function ambient(){
 }
 function refreshAmbience(){
  if(!ctx)return
- ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&enabled?(i===2?.032:fireworksActive?[.065,.032][i]:0):0,ctx.currentTime,.32))
+ const road=!data.theme||data.theme==='howrah'||data.theme==='city'
+ const shore=!data.theme||['howrah','sail','sunset','beacon'].includes(data.theme)
+ const mix=fireworksActive?[.065,.032]:[0,0]
+ if(!shore)mix[0]=data.theme==='camp'?.048:0
+ ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&enabled?(i===2?(road?.032:0):mix[i]):0,ctx.currentTime,.32))
 }
 function makeBoom(){
  const delay=.105+Math.random()*.045,freq=64+Math.random()*28,decay=.15+Math.random()*.08

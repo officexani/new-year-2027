@@ -1,19 +1,19 @@
 import * as T from 'three'
-export const themes=['city','aurora','beacon','sail']
+export const themes=['city','aurora','beacon','sail','camp','dawn','sikkim','sunset']
 export function landscape(kind,world,sprite){
  let seed=723
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const day=kind==='sail',polar=kind==='aurora',city=kind==='city'
  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024
  const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,0,690)
- const palette=day?['#218dcc','#8fd9ed','#ffe4bc']:polar?['#040a20','#10354c','#79ccc5']:city?['#090923','#362455','#ec8878']:['#050e25','#153767','#ee9575']
+ const palette=kind==='dawn'?['#484494','#f49885','#ffdf8a']:kind==='sunset'?['#331355','#ff6653','#ffbb54']:kind==='camp'?['#070e20','#233752','#627281']:kind==='sikkim'?['#14143e','#764771','#ffac71']:day?['#218dcc','#8fd9ed','#ffe4bc']:polar?['#040a20','#10354c','#79ccc5']:city?['#090923','#362455','#ec8878']:['#050e25','#153767','#ee9575']
  palette.forEach((v,i)=>g.addColorStop([0,.68,1][i],v))
  c.fillStyle=g;c.fillRect(0,0,2048,1024)
- if(day){
+ if(day||kind==='dawn'||kind==='camp'||kind==='sunset'){
   for(let i=0;i<22;i++){
    const x=rand()*2048,y=rand()*510
    for(let j=0;j<50;j++){
-    c.fillStyle='rgba(255,250,231,.085)';c.beginPath()
+    c.fillStyle=kind==='camp'?'rgba(14,24,42,.095)':'rgba(255,250,231,.065)';c.beginPath()
     c.ellipse(x+rand()*220,y-rand()*27,24+rand()*68,3+rand()*21,0,0,7);c.fill()
    }
   }
@@ -50,10 +50,30 @@ export function landscape(kind,world,sprite){
  }else{
   for(let i=-12;i<13;i++){
    const h=35+rand()*(polar?139:55),x=i*88,z=330+rand()*130
+   if(kind==='sunset'||kind==='camp')continue
    part('peak',x,h/2-30,z,155,h,130,day?0x538993:polar?0x344569:0x263853)
    if(polar)part('peak',x,h*.83-29,z,55,h*.35,47,0xe8fbff)
   }
-  if(polar){
+  if(['dawn','camp','sikkim'].includes(kind)){
+   const dawn=kind==='dawn'
+   for(let layer=0;layer<3;layer++){
+    const z=210-layer*250,range=630+z
+    const pts=[]
+    for(let i=-75;i<=75;i++){
+     const h=range*(.078+.068*Math.sin(.18*i+layer*4)+.027*Math.cos(.51*i)+rand()*.021)*(.98-layer*.22)
+     pts.push([i*range/75,h-27,z])
+    }
+    const verts=[]
+    for(let i=1;i<pts.length;i++){
+     const a=pts[i-1],b=pts[i],u=[a[0],-39,z],v=[b[0],-39,z]
+     verts.push(...a,...b,...u,...b,...v,...u)
+    }
+    const m=new T.BufferGeometry()
+    m.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+    world.add(new T.Mesh(m,new T.MeshBasicMaterial({side:T.DoubleSide,color:(dawn?[0xc0817a,0x885a71,0x423953]:[0x4c4663,0x302e4b,0x1a2330])[layer]})))
+   }
+   if(dawn)world.add(new T.HemisphereLight(0xffe6a2,0xb7867a,1.16))
+  }else if(polar){
    for(let i=0;i<185;i++){
     const x=rand()*960-480,z=15+rand()*165,h=9+rand()*29
     part('pine',x,h/2-29,z,h*.23,h,h*.23,0x092737)
@@ -68,7 +88,7 @@ export function landscape(kind,world,sprite){
     }
     sprite(world,x,-20,-16,38,0xff992d)
    }
-  }else if(!day){
+  }else if(kind==='beacon'){
    for(let i=0;i<65;i++){
     const x=-204+rand()*205
     part('rock',x,-31,rand()*46,17+rand()*17,9+rand()*18,26,0x253348)
@@ -79,7 +99,7 @@ export function landscape(kind,world,sprite){
    part('pine',-112,73,-9,11,11,11,0x8e2829)
    sprite(world,-112,63,-19,82,0xffca68)
   }
-  if(!polar)for(let i=0;i<7;i++){
+  if(['sail','beacon','sunset'].includes(kind))for(let i=0;i<7;i++){
    const x=i*101-310,z=-60+rand()*155,h=day?35+rand()*42:18+rand()*16
    box(x,-27,z,h*.7,4,9,day?0x985337:0x1d1c32)
    box(x,-26+h/2,z,.9,h,1,0x463e3a)

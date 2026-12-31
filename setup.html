@@ -94,7 +94,7 @@ article h3{font:bold 24px Georgia}
 <script>
 const $=s=>document.querySelector(s),first=s=>s.trim().split(/\s+/)[0],statusEl=$('#status')
 const standard='I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.'
-const sceneLabels={howrah:'Howrah Bridge · Night',city:'City lights · Night',aurora:'Northern lights · Night',beacon:'Lighthouse coast · Night',sail:'Sailing bay · Day'}
+const sceneLabels={howrah:'Howrah Bridge · Night',city:'City traffic · Night',aurora:'Northern lights · Night',beacon:'Lighthouse coast · Night',sail:'Sailing bay · Day',camp:'Rainy campsite · Night',dawn:'Mountain sunrise',sikkim:'Sikkim monastery · Dusk',sunset:'Ocean sunset'}
 let cards=[]
 const noteDefault=$('#defaultNote');noteDefault.value=standard
 let stored=null
@@ -171,7 +171,11 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  const sceneNote=document.createElement('small')
  sceneNote.style.cssText='margin-left:auto;padding-right:10px;font-size:12px;max-width:46%;line-height:1.25'
  summary.append(sceneNote)
- function showTheme(){sceneNote.textContent=sceneLabels[d.theme]}
+ const sceneImage=new Image()
+ sceneImage.loading='lazy'
+ sceneImage.style.cssText='display:block;width:100%;max-height:220px;object-fit:cover;object-position:50% 37%;border-radius:14px;margin-bottom:15px'
+ themeBox.after(sceneImage)
+ function showTheme(){sceneNote.textContent=sceneLabels[d.theme];sceneImage.src='land-'+d.theme+'.png';sceneImage.alt=sceneLabels[d.theme]}
  showTheme()
  theme.onchange=()=>{d.theme=theme.value;showTheme();window.cloudCards.textChanged(d);clearTags()}
  setupSlides(editor,d)
@@ -312,7 +316,7 @@ async function prepareCard(d){
 function page(d,preview){
  let payload={name:first(d.name),theme:d.theme,message:d.message,host:sender(d)}
  for(let k of ['photo','song'])if(d[k+'Url']){let u=new URL(d[k+'Url']);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use a valid HTTPS media URL');payload[k]=u.href}else if(d[k])payload[k]=preview?d[k]:k+(k==='photo'?'.webp':extension(d.song))
- return template.replace(/intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
+ return template.replace(/land-[a-z]+\.png|intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
 }
 function extension(s){return ({mp4:'.m4a','x-m4a':'.m4a',wav:'.wav' ,ogg:'.ogg',webm:'.webm','x-wav':'.wav',aac:'.aac',flac:'.flac'})[s.split(';')[0].split('/')[1]]||'.mp3'}
 $('#save').onclick=async()=>{try{for(const d of cards)for(const s of d.slides||[])await window.cloudCards.hydrate(s,'photo');for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}

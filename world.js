@@ -1,3 +1,4 @@
+import {terrain} from './terrain'
 import {themes,landscape} from './themes'
 import * as T from 'three'
 import {truss} from './truss'
@@ -9,6 +10,7 @@ export function start3D(o){
  let done
  const skyReady=new Promise(resolve=>done=resolve)
  const kind=themes.includes(o.data.theme)?o.data.theme:'howrah',classic=kind==='howrah'
+ const wet=classic||['sail','beacon','sunset'].includes(kind),city=kind==='city'
  const texture=classic?new T.TextureLoader().load('midnight.png',done,undefined,done):new T.Texture()
  texture.colorSpace=T.SRGBColorSpace
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -52,6 +54,8 @@ export function start3D(o){
  s.position.set(x,y,z);s.scale.setScalar(size);parent.add(s);return s
  }
  if(!classic){
+  if(kind==='dawn'||kind==='sunset')sky.material.uniforms.orb.value.set(.72,kind==='dawn'?.37:.22,.078)
+  if(kind==='camp')sky.material.uniforms.orb.value.z=0
   const backdrop=landscape(kind,world,sprite)
   backdrop.colorSpace=T.SRGBColorSpace;sky.material.uniforms.photo.value=backdrop;done()
  }
@@ -60,13 +64,15 @@ export function start3D(o){
  if(!red)sprite(world,x,y,z-1,3.2,0xffedbe)
  }
  // Four lanes of taxis, cars and buses. Shared geometry keeps the traffic to two draw calls.
- const vehicles=[],bodyParts=[],lights=[],matrix=new T.Matrix4()
+ const land=wet?null:terrain(kind,world,sprite)
+ const vehicles=[],bodyParts=[],wheels=[],lights=[],matrix=new T.Matrix4()
  const palette=[0xfcb828,0xd4c8af,0x6f777e,0xbd5031,0xf9b121,0x416580]
- for(let lane=0;classic&&lane<4;lane++){
+ for(let lane=0;(classic||city)&&lane<4;lane++){
   const dir=lane<2?1:-1,z=[-10,-4,4,10][lane],count=lane%2?17:21
   for(let i=0;i<count;i++){
    const bus=(i+lane*3)%8===0,length=bus?10:4.8,height=bus?3.65:1.95
    const car={z,dir,speed:[8,11,10,7][lane],start:(i+.22*Math.sin(i*7+lane)+lane*.36)*760/count}
+   if(city){car.start*=.40;car.speed*=1.12}
    vehicles.push(car)
    const part=(list,x,y,d,w,h,depth,color)=>list.push({car,x:x*dir,y,z:z+d,w,h,depth,color})
    const color=bus?0x3478a0:palette[(i+lane)%palette.length]
@@ -74,21 +80,27 @@ export function start3D(o){
    part(bodyParts,-.14,1.75+(height-1.75)*.5,0,bus?9.8:3,bus?1.65:.65,2.02,0x142634)
    part(bodyParts,-.14,bus?3.5:2.12,0,bus?9.9:3.1,.21,2.12,bus?0xe9c782:color)
    for(const end of [-1,1]){
-    part(bodyParts,end*length*.32,.81,0,.79,.68,2.32,0x100f13)
-    part(lights,end*length*.5,1.63,-1.13,.88,.64,.55,end>0?0xfff4cc:0xff3514)
+    if(city){
+     part(wheels,end*length*.32,.83,0,.9,2.36,.9,0x0c0c14)
+     part(wheels,end*length*.32,.83,0,.46,2.39,.46,0x8a8c98)
+    }else part(bodyParts,end*length*.32,.81,0,.79,.68,2.32,0x100f13)
+    part(lights,end*length*.5,1.63,-1.13,city?.38:.88,city?.29:.64,city?.2:.55,end>0?0xfff4cc:0xff3514)
    }
    if(bus)for(let j=-4;j<5;j++)part(lights,j,2.61,-1.03,.76,.66,.08,0xffcb74)
   }
  }
  function fleet(parts,material){
-  const mesh=new T.InstancedMesh(cube,material,parts.length)
+  const mesh=new T.InstancedMesh(parts===wheels?new T.CylinderGeometry(.5,.5,1,16):cube,material,parts.length)
   mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   parts.forEach((p,i)=>mesh.setColorAt(i,new T.Color(p.color)))
-  world.add(mesh)
+  if(city){mesh.position.set(0,-.37,26);mesh.scale.set(1,1,1.12);land.add(mesh)}
+  else world.add(mesh)
   return ()=>{parts.forEach((p,i)=>{
-   matrix.makeScale(p.w,p.h,p.depth);matrix.setPosition(p.car.x+p.x,p.y,p.z);mesh.setMatrixAt(i,matrix)
+   matrix.makeScale(p.w,p.h,p.depth);if(parts===wheels)matrix.premultiply(wheelAxis);matrix.setPosition(p.car.x+p.x,p.y,p.z);mesh.setMatrixAt(i,matrix)
   });mesh.instanceMatrix.needsUpdate=true}
  }
+ const wheelAxis=new T.Matrix4().makeRotationX(Math.PI/2)
+ const moveWheels=city?fleet(wheels,new T.MeshStandardMaterial()):null
  const moveBodies=fleet(bodyParts,new T.MeshStandardMaterial({roughness:.56}))
  const moveLights=fleet(lights,new T.MeshBasicMaterial({toneMapped:false}))
  const target=new T.WebGLRenderTarget(800,500,{samples:0})
@@ -246,6 +258,11 @@ export function start3D(o){
  }
  function resize(){
  W=innerWidth;H=innerHeight;aspect=W/H;level=aspect<1?.752:.58;dist=630
+ if(land){
+  land.position.y=-26-(aspect<1?11:city?4.6:6)
+  if(kind==='sikkim')land.scale.set(aspect<1?.89:.78,aspect<1?.95:.54,aspect<1?1:1.28)
+  if(kind==='camp')land.scale.set(.85,aspect<1?1:.9,1)
+ }
  sky.material.uniforms.ratio.value=aspect/(1-level)
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(W*H))))
  renderer.setSize(W,H)
@@ -279,8 +296,9 @@ export function start3D(o){
  
  boat.scale.setScalar(span*aspect*.073)
  boat.rotation.set(0,-angle,.285+Math.sin(time*.81)*.016)
- for(const car of vehicles)car.x=car.dir*((car.start+car.speed*time)%760-380)
- moveBodies();moveLights()
+ for(const car of vehicles)car.x=car.dir*((car.start+car.speed*time)%(city?304:760)-(city?152:380))
+ land?.userData.tick?.(time)
+ moveBodies();moveLights();moveWheels?.()
  if(!o.fireworksActive()){if(explosions.length){for(const {group,rocket,lines,flash} of explosions){world.remove(group);rocket.geometry.dispose();rocket.material.dispose();lines.geometry.dispose();lines.material.dispose();flash.material.dispose()}explosions.length=0}last=0}else if(!last){last=now;burst(.18*W,.129*H,-520);burst(.8*W,.155*H,-790);burst(.47*W,.09*H,-410);if(!o.still){burst(.36*W,.185*H,580,-66);burst(.63*W,.16*H,675,66)}}
  if(o.fireworksActive()&&!o.still&&now-last>1470){
  last=now
@@ -292,7 +310,9 @@ export function start3D(o){
  water.material.uniforms.current.value=currentTime
  water.material.uniforms.clock.value=currentTime*.38
  boat.visible=water.visible=false
- renderer.autoClear=true;renderer.setRenderTarget(target)
+ renderer.autoClear=true
+ if(wet){
+ renderer.setRenderTarget(target)
  reflectedCamera.copy(camera);reflectedCamera.position.y=-32
  // Reflect across y = -29. Move the projection horizon down for the water pass.
  reflectedCamera.projectionMatrix.elements[9]=.94
@@ -301,6 +321,7 @@ export function start3D(o){
  renderer.render(world,reflectedCamera)
  sky.material.uniforms.level.value=level
  boat.visible=classic;water.visible=true
+ }
  renderer.setRenderTarget(null);renderer.render(world,camera)
  renderer.autoClear=false;renderer.clearDepth()
  card.render(renderer,time,leanX,leanY,dt)
