@@ -1,3 +1,4 @@
+import {themes,landscape} from './themes'
 import * as T from 'three'
 import {truss} from './truss'
 import {makeLetter} from './paper'
@@ -7,13 +8,19 @@ export function start3D(o){
  const world=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.22,2800)
  let done
  const skyReady=new Promise(resolve=>done=resolve)
- const texture=new T.TextureLoader().load('midnight.png',done,undefined,done)
+ const kind=themes.includes(o.data.theme)?o.data.theme:'howrah',classic=kind==='howrah'
+ const texture=classic?new T.TextureLoader().load('midnight.png',done,undefined,done):new T.Texture()
  texture.colorSpace=T.SRGBColorSpace
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
- uniforms:{photo:{value:texture},zoom:{value:1},level:{value:.5}},depthWrite:false,depthTest:false,
+ uniforms:{orb:{value:new T.Vector3(kind==='city'?.77:.225,kind==='sail'?.70:.65,classic?0:kind==='sail'?.052:.033)},ratio:{value:1},photo:{value:texture},zoom:{value:1},level:{value:.5}},depthWrite:false,depthTest:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
- fragmentShader:`varying vec2 v;uniform sampler2D photo;uniform float level,zoom;
+ fragmentShader:`varying vec2 v;uniform sampler2D photo;uniform float level,zoom,ratio;uniform vec3 orb;
  void main(){gl_FragColor=texture2D(photo,vec2(.5+(v.x-.5)/zoom,.328+.672*(v.y-level)/((1.-level)*zoom)));
+ if(orb.z>0.){
+  vec2 p=vec2(.5+(v.x-.5)/zoom,(v.y-level)/((1.-level)*zoom));
+  float r=length((p-orb.xy)*vec2(ratio,1.))/orb.z;
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.71),.4*exp(-.07*r*r)+.62*(1.-smoothstep(.9,1.,r)));
+ }
  #include <colorspace_fragment>
  }`}))
  sky.frustumCulled=false;sky.renderOrder=-100;world.add(sky)
@@ -24,10 +31,11 @@ export function start3D(o){
  obj.quaternion.setFromUnitVectors(new V(1,0,0),delta.normalize());obj.updateMatrix()
  boxes.push([obj.matrix,new T.Color(color).multiplyScalar(.7+Math.random()*.4)])
  }
- truss(beam,lamps)
+ if(classic){truss(beam,lamps)
  for(let z of [-16,16]){
  for(let y of [.6,1.3,1.8])beam([-380,y,z],[380,y,z],.14,.14,0x847164)
  for(let i=-180;i<180;i++)beam([i*2,0,z],[i*2,1.8,z],.12,.14,0x584b43)
+ }
  }
  const bridge=new T.InstancedMesh(cube,steel,boxes.length)
  boxes.forEach(([m,c],i)=>{bridge.setMatrixAt(i,m);bridge.setColorAt(i,c)})
@@ -43,6 +51,10 @@ export function start3D(o){
  const s=new T.Sprite(new T.SpriteMaterial({map:dot,color,opacity,blending:T.AdditiveBlending,depthWrite:false}))
  s.position.set(x,y,z);s.scale.setScalar(size);parent.add(s);return s
  }
+ if(!classic){
+  const backdrop=landscape(kind,world,sprite)
+  backdrop.colorSpace=T.SRGBColorSpace;sky.material.uniforms.photo.value=backdrop;done()
+ }
  for(let [x,y,z,red] of lamps){
  if(red||Math.round(x/14)%2===0)sprite(world,x,y,z-1,red?4:17,red?0xff3924:0xff953b,.96)
  if(!red)sprite(world,x,y,z-1,3.2,0xffedbe)
@@ -50,7 +62,7 @@ export function start3D(o){
  // Four lanes of taxis, cars and buses. Shared geometry keeps the traffic to two draw calls.
  const vehicles=[],bodyParts=[],lights=[],matrix=new T.Matrix4()
  const palette=[0xfcb828,0xd4c8af,0x6f777e,0xbd5031,0xf9b121,0x416580]
- for(let lane=0;lane<4;lane++){
+ for(let lane=0;classic&&lane<4;lane++){
   const dir=lane<2?1:-1,z=[-10,-4,4,10][lane],count=lane%2?17:21
   for(let i=0;i<count;i++){
    const bus=(i+lane*3)%8===0,length=bus?10:4.8,height=bus?3.65:1.95
@@ -83,7 +95,7 @@ export function start3D(o){
  // Project a logarithmic grid onto the river. Most vertices stay near the boat.
  const reflectedCamera=new T.PerspectiveCamera()
  const water=new T.Mesh(new T.PlaneGeometry(2,2,164,144),new T.ShaderMaterial({
- uniforms:{mirror:{value:target.texture},current:{value:0},clock:{value:0},zoom:{value:1},level:{value:.5},resolution:{value:new T.Vector2()}},
+ uniforms:{daylight:{value:kind==='sail'?1:0},mirror:{value:target.texture},current:{value:0},clock:{value:0},zoom:{value:1},level:{value:.5},resolution:{value:new T.Vector2()}},
  vertexShader:`uniform float clock;varying vec3 wp;
  void main(){
   float d=.42*exp(8.14*uv.y);
@@ -97,7 +109,7 @@ export function start3D(o){
   wp.y=-29.+h*(1.-smoothstep(9.,65.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`,
- fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level,zoom,current;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
+ fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level,zoom,current,daylight;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
  float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
  float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y)-.5;}
  void main(){
@@ -140,6 +152,7 @@ export function start3D(o){
   float foam=smoothstep(.20,.53,ridge+.33*chop+.12*fine)*smoothstep(.04,.42,f);
   base+=vec3(.022,.026,.031)*foam;
   vec3 color=base+reflection*fresnel+lights*glint*mix(.52,1.35,shore)*exp(-3.2*f);
+  if(daylight>.5)color=mix(vec3(.009,.22,.29),vec3(.09,.59,.64),clamp(.52+.46*wave,0.,1.))*(1.-.36*f)+reflection*(.13+.4*fresnel)+foam*.18;
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
  }`}))
@@ -233,6 +246,7 @@ export function start3D(o){
  }
  function resize(){
  W=innerWidth;H=innerHeight;aspect=W/H;level=aspect<1?.752:.58;dist=630
+ sky.material.uniforms.ratio.value=aspect/(1-level)
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(W*H))))
  renderer.setSize(W,H)
  camera.aspect=aspect;camera.fov=360/pi*Math.atan(Math.max(334/aspect,185)/dist)
@@ -286,7 +300,7 @@ export function start3D(o){
  sky.material.uniforms.level.value=.03
  renderer.render(world,reflectedCamera)
  sky.material.uniforms.level.value=level
- boat.visible=water.visible=true
+ boat.visible=classic;water.visible=true
  renderer.setRenderTarget(null);renderer.render(world,camera)
  renderer.autoClear=false;renderer.clearDepth()
  card.render(renderer,time,leanX,leanY,dt)

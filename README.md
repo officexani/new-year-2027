@@ -48,3 +48,4 @@ Per guest, enable Photo slideshow under Cards and choose up to ten photos. Drag 
 
 ## First-name links
 Hostinger DNS points to GitHub Pages. CNAME and 404.html serve the domain and embed Cloudflare greetings at single-segment paths. Use /setup for the organizer and /demo for the general greeting. Configure DOMAIN_OWNER via Wrangler secrets. Only that verified organizer receives named URLs on explicit sharing or QR generation. Names are public and guessable. The first slug stays with the same card even if renamed or disabled, so printed cards never point to another guest. Duplicates get numeric suffixes. Keep the Worker and existing card storage in place.
+Select 3D scenery inside any card. Bulk guest entry also accepts tab-separated rows of full name, theme key (howrah, city, aurora, beacon or sail), message and optional sender. Matching full names are skipped. The non-WebGL fallback retains the original Kolkata background.

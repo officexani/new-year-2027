@@ -94,6 +94,7 @@ article h3{font:bold 24px Georgia}
 <script>
 const $=s=>document.querySelector(s),first=s=>s.trim().split(/\s+/)[0],statusEl=$('#status')
 const standard='I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.'
+const sceneLabels={howrah:'Howrah Bridge · Night',city:'City lights · Night',aurora:'Northern lights · Night',beacon:'Lighthouse coast · Night',sail:'Sailing bay · Day'}
 let cards=[]
 const noteDefault=$('#defaultNote');noteDefault.value=standard
 let stored=null
@@ -112,6 +113,17 @@ function clearTags(){
  $('#sheet').replaceChildren();$('#links').replaceChildren();statusEl.textContent='';saveDraft()
 }
 $('#importNames').onclick=()=>{
+ const raw=$('#bulk').value.trim()
+ if(raw.includes('\t')){
+  const rows=raw.split(/\r?\n/).map(line=>line.split('\t').map(x=>x.trim()))
+  if(rows.some(([name,theme,message])=>!name||name.length>48||!Object.hasOwn(sceneLabels,theme)||!message||message.length>180))return alert('Each row needs a name, theme key and short message separated by tabs.')
+  const existing=new Set(cards.map(d=>d.name.trim().toLowerCase()))
+  for(const [name,theme,message,sender] of rows){
+   if(existing.has(name.toLowerCase()))continue
+   existing.add(name.toLowerCase());add({id:crypto.randomUUID(),name,theme,message,sender:sender?.slice(0,36)||''})
+  }
+  $('#bulk').value='';clearTags();stage(1);return
+ }
  const names=$('#bulk').value.split(/[,;\n]+/).map(n=>n.trim().slice(0,48)).filter(Boolean)
  if(!names.length){$('#bulk').focus();return}
  for(let name of names){
@@ -150,6 +162,18 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  wrap.ontoggle=()=>{if(wrap.open)for(const other of document.querySelectorAll('.guestDetails[open]'))if(other!==wrap)other.open=false}
  $('#list').append(el)
  let [n,h,m,img,song,photoUrl,songUrl]=el.querySelectorAll('input,textarea'),[ci,cs,p,r,publish,copy,revoke]=el.querySelectorAll('button')
+ const themeBox=document.createElement('label'),theme=document.createElement('select')
+ themeBox.textContent='3D scenery'
+ theme.style.cssText='display:block;width:100%;font:inherit;color:inherit;background:#fffdf6;border:1px solid #c8c8ad;padding:12px;border-radius:12px;margin:6px 0 16px'
+ for(const [key,label] of Object.entries(sceneLabels))theme.add(new Option(label,key))
+ theme.value=d.theme=Object.hasOwn(sceneLabels,d.theme)?d.theme:'howrah'
+ themeBox.append(theme);editor.querySelector('details').before(themeBox)
+ const sceneNote=document.createElement('small')
+ sceneNote.style.cssText='margin-left:auto;padding-right:10px;font-size:12px;max-width:46%;line-height:1.25'
+ summary.append(sceneNote)
+ function showTheme(){sceneNote.textContent=sceneLabels[d.theme]}
+ showTheme()
+ theme.onchange=()=>{d.theme=theme.value;showTheme();window.cloudCards.textChanged(d);clearTags()}
  setupSlides(editor,d)
  const title=el.querySelector('h3'),link=el.querySelector('.linkbox')
  function updateTitle(){title.textContent=d.name.trim()||'New recipient'}
@@ -178,7 +202,7 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  publish.disabled=copy.disabled=true
  try{
  hint.textContent='Preparing your card…'
- const version=JSON.stringify([sender(d),d.name,d.message,d.photoUrl,d.songUrl,d.photo,d.song,d.slideshow,d.slides])
+ const version=JSON.stringify([sender(d),d.name,d.theme,d.message,d.photoUrl,d.songUrl,d.photo,d.song,d.slideshow,d.slides])
  const url=d.liveUrl&&lastSent===version?d.liveUrl:await window.cloudCards.publish(d,sender(d))
  lastSent=version
  d.liveUrl=url;repair.hidden=false;link.textContent=url;clearTags()
@@ -227,7 +251,7 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
     pending??=prepareCard(snapshot)
     const ready=await pending
     hint.textContent='Preview opened in a new tab.'
-    return {name:first(ready.name),host,message:ready.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
+    return {name:first(ready.name),theme:ready.theme,host,message:ready.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
    }catch(e){pending=null;hint.textContent=e.message;throw e}
   }})
   const cleanup=setInterval(()=>{if(tab.closed){clearInterval(cleanup);previews.delete(key)}},5000)
@@ -286,7 +310,7 @@ async function prepareCard(d){
  return ready
 }
 function page(d,preview){
- let payload={name:first(d.name),message:d.message,host:sender(d)}
+ let payload={name:first(d.name),theme:d.theme,message:d.message,host:sender(d)}
  for(let k of ['photo','song'])if(d[k+'Url']){let u=new URL(d[k+'Url']);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use a valid HTTPS media URL');payload[k]=u.href}else if(d[k])payload[k]=preview?d[k]:k+(k==='photo'?'.webp':extension(d.song))
  return template.replace(/intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
 }
@@ -334,5 +358,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=names1"></script></html>
+</script><script src="studio-cloud.js?v=scenes1"></script></html>
 

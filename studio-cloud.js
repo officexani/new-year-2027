@@ -100,7 +100,7 @@ const api=window.cloudCards={authorized:false,hydrate,
  changed(){if(!api.authorized)return;dirty=true;sequence++;report('Unsaved changes');clearTimeout(timer);timer=setTimeout(persist,1400)},
  async publish(d,host,explicit=true){
  const ready=await prepareCard(d)
- const card={name:first(d.name),host,message:d.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
+ const card={name:first(d.name),theme:d.theme,host,message:d.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
  if(JSON.stringify(card).length>16000000)throw Error('Choose a smaller photo or song. Keep the combined files below 11 MB.')
  const result=await request('publish',{id:d.id,card,named:explicit||d.liveUrl?.startsWith('https://aniruddhamistry.in/')})
  if(result.url)return result.url

@@ -2,7 +2,7 @@
 const msg=document.getElementById('msg');let id=new URLSearchParams(location.search).get('id')
 const preview=new URLSearchParams(location.search).get('preview')
 try{
- const shell=fetch('index.html?v=mix11').then(r=>r.ok?r.text():null).catch(()=>null)
+ const shell=fetch('index.html?v=scenes1').then(r=>r.ok?r.text():null).catch(()=>null)
  let d
  if(preview){
   if(!window.opener?.readPreview)throw Error('Preview expired. Open Preview card again in the studio.')
@@ -21,7 +21,7 @@ try{
  if(!response.ok)throw Error('This greeting is no longer available.')
  d=await response.json()
  }
- const data={name:String(d.name).slice(0,48),host:String(d.host).slice(0,36),message:String(d.message).slice(0,180)}
+ const data={theme:d.theme,name:String(d.name).slice(0,48),host:String(d.host).slice(0,36),message:String(d.message).slice(0,180)}
  for(const k of ['photo','song'])if(d[k+'Url']){const u=new URL(d[k+'Url']);if(u.protocol==='https:'&&!u.username&&!u.password)data[k]=u.href}
  for(const k of ['photo','song'])if(d[k])data[k]=d[k]
  const res=await shell;if(!res)throw Error('Could not load the greeting.')
