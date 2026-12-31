@@ -1,7 +1,7 @@
 // Licensed existing music and paper turn; the additional non-musical SFX are synthesized locally.
 const music=new Audio(data.song||'gentle-healing-intimate.mp3')
 const paper=new Audio('paper-fabric-page-turn-33.mp3'), fireworks=new Audio('fireworks-03.mp3')
-const tracks=[music,paper],levels=[.28,.18]
+const tracks=[music,paper],levels=[.235,.18]
 let enabled=true,ctx,master,musicGain,musicMix=1,ambientSources=[],ambientGains=[],boomBuffers=[]
 music.loop=true
 tracks.forEach((a,i)=>{a.preload='auto';a.volume=levels[i]})
@@ -56,7 +56,7 @@ function refreshAmbience(){
 function makeBoom(){
  const delay=.105+Math.random()*.045,freq=64+Math.random()*28,decay=.15+Math.random()*.08
  return sfxBuffer(1.55,(t,w,l,m,s)=>{
-  const crack=w*Math.exp(-t*130)*.78
+  const crack=w*Math.exp(-t*130)*.91
   const body=(l*3.7+(m-l)*.48)*Math.exp(-t/decay)
   const boom=Math.sin(2*Math.PI*(freq*t-18*t*t))*Math.exp(-t*12)*.38
   const d=Math.max(0,t-delay),echo=t>delay?(l*2.7+(m-l)*.4)*Math.exp(-d*5.2)*.27:0
@@ -69,7 +69,7 @@ function fireworkSfx(pan=0){
  if(!boomBuffers.length)for(let i=0;i<3;i++)boomBuffers.push(makeBoom())
  const src=ctx.createBufferSource(),g=ctx.createGain()
  src.buffer=boomBuffers[Math.floor(Math.random()*boomBuffers.length)]
- src.playbackRate.value=.86+Math.random()*.29;g.gain.value=.105+Math.random()*.04
+ src.playbackRate.value=.86+Math.random()*.29;g.gain.value=.135+Math.random()*.04
  src.connect(g)
  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-.88,Math.min(.88,pan));g.connect(p).connect(master)}
  else g.connect(master)
