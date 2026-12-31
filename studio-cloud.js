@@ -1,6 +1,6 @@
 (()=>{
 const status=$('#cloudStatus'),save=$('#saveCloud'),logout=$('#logout'),login=$('#login')
-let token='',revision=0,dirty=false,busy=false,timer,sequence=0
+let token='',revision=0,dirty=false,busy=false,timer,sequence=0,photoQueue=false
 function report(text){status.textContent=text}
 async function request(action,fields={}){
  const res=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
@@ -47,21 +47,37 @@ async function storeMedia(d){
   if(d[k]===value)d[k+'Ref']=id
  }
 }
+async function saveAttachedDraft(){
+ const rows=cards.map(({photo,song,slides,...d})=>({...d,slides:(slides||[]).filter(s=>s.photoRef).map(({photoRef})=>({photoRef}))}))
+ const project={host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards:rows},expected=revision
+ let result
+ for(let attempt=0;;attempt++){
+  try{result=await request('save',{revision:expected,project});break}catch(e){
+   if(e.status===401||e.status===403||e.status&&e.status<500&&e.status!==409&&e.status!==429)throw e
+   // A timed-out response may have actually committed the draft. Do not overwrite another device's revision.
+   let actual;try{actual=await request('load')}catch{}
+   if(actual&&JSON.stringify(actual.project)===JSON.stringify(project)){result=actual;break}
+   if(actual&&actual.revision!==expected)throw Error('Another device saved changes. Your imported photos are kept here; reopen the project and retry.')
+   if(attempt>=2)throw e
+   await new Promise(resolve=>setTimeout(resolve,500*2**attempt))
+  }
+ }
+ revision=result.revision
+ const attached=refs(rows),savedUploads=[]
+ for(const id of attached)known.add(id)
+ for(const d of cards)for(const slide of d.slides||[])if(slide.photoRef&&slide.uploadId&&attached.has(slide.photoRef)){savedUploads.push(slide.uploadId);delete slide.uploadId}
+ await forgetPhotoCheckpoints(savedUploads)
+ return attached
+}
 async function persist(){
- if(!api.authorized||busy||!dirty)return
+ if(!api.authorized||busy||photoQueue||!dirty)return
  if($('input:disabled')){timer=setTimeout(persist,1000);return}
  busy=true;save.disabled=true;report('Saving…')
  const before=sequence
  try{
- for(const d of cards){await storeMedia(d);const slides=d.slides||[];let done=0;await mapSlides(slides,async slide=>{await storeMedia(slide);if(slides.length)note(d,'Saving slideshow photos '+(++done)+' / '+slides.length+'.')})}
+ for(const d of cards){await storeMedia(d);const slides=d.slides||[];let done=0;for(const slide of slides){const needsAttach=!slide.photoRef||!!slide.uploadId;await storeMedia(slide);if(needsAttach&&slide.photoRef)await saveAttachedDraft();if(slides.length)note(d,'Saving slideshow photos '+(++done)+' / '+slides.length+'.')}}
  if(before!==sequence){timer=setTimeout(persist,500);return}
- const rows=cards.map(({photo,song,slides,...d})=>({...d,slides:(slides||[]).map(({photoRef})=>({photoRef}))}))
- const result=await request('save',{revision,project:{host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards:rows}})
- revision=result.revision
- const savedUploads=[]
- for(const d of cards)for(const slide of d.slides||[])if(slide.photoRef&&slide.uploadId){savedUploads.push(slide.uploadId);delete slide.uploadId}
- await forgetPhotoCheckpoints(savedUploads)
- const current=refs(rows)
+ const current=await saveAttachedDraft()
  for(const id of known)if(!current.has(id))request('removeMedia',{id}).catch(()=>{})
  known=current
  for(const d of cards){
@@ -80,6 +96,22 @@ async function persist(){
  finally{busy=false;save.disabled=false}
 }
 const api=window.cloudCards={authorized:false,hydrate,
+ async beginPhotoQueue(){
+  if(!api.authorized)return false
+  while(photoQueue)await new Promise(resolve=>setTimeout(resolve,150))
+  photoQueue=true;clearTimeout(timer)
+  while(busy)await new Promise(resolve=>setTimeout(resolve,150))
+  save.disabled=true
+  return true
+ },
+ async attachPhoto(d,slide){
+  if(!photoQueue||!api.authorized)throw Error('Sign in to upload photos.')
+  await storeMedia(slide)
+  if(!slide.photoRef)throw Error('Could not upload this photo.')
+  await saveAttachedDraft()
+  note(d,'Attached '+d.slides.filter(s=>s.photoRef).length+' of '+d.slides.length+' photos online.')
+ },
+ endPhotoQueue(){photoQueue=false;save.disabled=false;if(dirty){clearTimeout(timer);timer=setTimeout(persist,500)}},
  textChanged(d){
   if(d.liveUrl){liveUpdates.set(d,new Set(['text']));note(d,'Updating this link…')}
  },

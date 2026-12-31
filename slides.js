@@ -51,7 +51,7 @@ function stageRequest(db,mode,operation,table='files'){
 
 async function photoCheckpoint(card,slide,db){
  if(!db)return false
- try{await stageRequest(db,'readwrite',store=>store.put({cardId:card.id,uploadId:slide.uploadId,photo:slide.photo,created:Date.now()}),'pending');return true}catch{return false}
+ try{await stageRequest(db,'readwrite',store=>store.put({cardId:card.id,uploadId:slide.uploadId,photo:slide.photo,order:card.slides.length,created:Date.now()}),'pending');return true}catch{return false}
 }
 async function forgetPhotoCheckpoints(ids){
  if(!ids.length)return
@@ -69,16 +69,16 @@ async function recoverPhotos(d){
    if(existing.has(r.uploadId)){await stageRequest(db,'readwrite',store=>store.delete(r.uploadId),'pending');continue}
    if(d.slides.length>=MAX_SLIDES)break
    if(d.slides.some(s=>s.photo===r.photo)){await stageRequest(db,'readwrite',store=>store.delete(r.uploadId),'pending');continue}
-   d.slides.push({photo:r.photo,uploadId:r.uploadId});existing.add(r.uploadId);recovered++
+   const position=Number.isInteger(r.order)?Math.min(d.slides.length,Math.max(0,r.order)):d.slides.length;d.slides.splice(position,0,{photo:r.photo,uploadId:r.uploadId});existing.add(r.uploadId);recovered++
   }
   return recovered
  }catch{return 0}finally{db.close()}
 }
 async function decodeSelection(file,review){
- // Decode directly from the native File first; no full batch of original photos is kept in RAM.
- try{return await decodePickedPhoto(file,review)}catch{}
- const blob=await copyPickedPhoto(file)
- return decodePickedPhoto(blob,review)
+ // Read one file into bytes, then decode that owned copy; release it before uploading.
+ // Direct decoding remains a fallback for providers that cannot copy the file.
+ try{const blob=await copyPickedPhoto(file);return await decodePickedPhoto(blob,review)}catch{}
+ return decodePickedPhoto(file,review)
 }
 
 async function decodePickedPhoto(blob,review=false){
@@ -155,22 +155,27 @@ function setupSlides(editor,d){
  d.slides??=[]
  const box=document.createElement('div')
  editor.querySelector('details').after(box)
- box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><button type=button data-browse>Choose photos from device files (up to 100)</button><input type=file multiple data-files hidden style="display:none"><label>Or select from gallery<input type=file multiple accept="image/*"></label><p class="small-note">If your phone limits a selection, add another batch. Previously added photos stay in the list.</p><label style="display:flex;align-items:center;gap:10px"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Adjust each photo manually (optional)</label><p class="small-note" role="status"></p><details data-errors hidden><summary>Photos that could not be added</summary><ul style="overflow-wrap:anywhere"></ul></details><div style="display:flex;gap:12px;overflow:auto"></div></div>'
+ box.innerHTML='<label style="display:flex;align-items:center;gap:10px;margin:18px 0"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Photo slideshow after the greeting</label><div hidden><button type=button data-browse>Choose photos from device files (up to 100)</button><input type=file multiple data-files hidden style="display:none"><label>Or select from gallery<input type=file multiple accept="image/*"></label><p class="small-note">Select up to 100 in one go. Each photo is read, compressed and attached online before the next begins. If your phone returns fewer files, add another batch.</p><label style="display:flex;align-items:center;gap:10px"><input type=checkbox style="width:21px;height:21px;margin:0;accent-color:#175041">Adjust each photo manually (optional)</label><p class="small-note" role="status"></p><details data-errors hidden><summary>Photo read / upload details</summary><ul style="overflow-wrap:anywhere"></ul></details><div data-page hidden style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type=button data-prev>Previous</button><small data-range></small><button type=button data-next>Next</button></div><div style="display:flex;gap:12px;overflow:auto"></div></div>'
  const [toggle,browsePicker,picker,manual]=box.querySelectorAll('input'),area=box.lastChild,list=area.lastChild,status=area.querySelector('[role=status]'),browse=area.querySelector('[data-browse]'),errors=area.querySelector('[data-errors]')
- let importing=false,restoring=true
+ const pageNav=area.querySelector('[data-page]'),prev=area.querySelector('[data-prev]'),next=area.querySelector('[data-next]'),range=area.querySelector('[data-range]'),pageSize=12
+ let importing=false,restoring=true,pageStart=0
  toggle.checked=!!d.slideshow
  function render(){
   area.hidden=!d.slideshow
   list.replaceChildren()
   if(area.hidden)return
-  if(!importing)status.textContent=d.slides.length?d.slides.length+' of '+MAX_SLIDES+' photos. Play in this order.':'Select multiple photos, then confirm once. Photos are automatically fitted and compressed.'
+  if(!importing)status.textContent=d.slides.length?d.slides.length+' of '+MAX_SLIDES+' photos kept; '+d.slides.filter(s=>s.photoRef&&!s.uploadId).length+' attached online. Play in this order.':'Select multiple photos, then confirm once. Photos are automatically fitted and compressed.'
   picker.hidden=browse.hidden=d.slides.length>=MAX_SLIDES
+  pageStart=Math.max(0,Math.min(pageStart,Math.floor(Math.max(0,d.slides.length-1)/pageSize)*pageSize))
+  pageNav.hidden=d.slides.length<=pageSize;pageNav.style.display=pageNav.hidden?'none':'flex'
+  prev.disabled=pageStart===0||importing;next.disabled=pageStart+pageSize>=d.slides.length||importing
+  range.textContent='Showing '+(pageStart+1)+'-'+Math.min(pageStart+pageSize,d.slides.length)+' of '+d.slides.length
   const pending=[]
-  d.slides.forEach((s,i)=>{
+  d.slides.slice(pageStart,pageStart+pageSize).forEach((s,j)=>{const i=pageStart+j
    const item=document.createElement('div'),img=new Image()
    item.style.flex='0 0 112px'
    img.style.cssText='width:100%;aspect-ratio:4/5;border-radius:10px'
-   img.alt='Photo '+(i+1);img.loading='lazy'
+   img.alt='Photo '+(i+1);img.loading='lazy';img.decoding='async'
    item.append(img);list.append(item)
    if(s.photo)img.src=s.photo
    else if(editor.parentElement.open)pending.push({s,img})
@@ -183,41 +188,55 @@ function setupSlides(editor,d){
   })
   mapSlides(pending,async({s,img})=>{try{await window.cloudCards.hydrate(s,'photo');if(img.isConnected)img.src=s.photo}catch{img.alt='Reopen to retry'}})
  }
+ prev.onclick=()=>{pageStart=Math.max(0,pageStart-pageSize);render();list.scrollLeft=0}
+ next.onclick=()=>{pageStart+=pageSize;render();list.scrollLeft=0}
  function change(){render();window.cloudCards.textChanged(d);clearTags()}
  editor.parentElement.addEventListener('toggle',()=>{if(editor.parentElement.open)render()})
  toggle.onchange=()=>{d.slideshow=toggle.checked;change();if(d.slideshow&&!d.slides.length)browsePicker.click()}
  browse.onclick=()=>browsePicker.click()
  async function importSelection(input){
   if(importing||restoring)return
-  const files=[...input.files],failed=[];let duplicates=0,added=0,checkpointFailed=0
+  const files=[...input.files],failed=[],uploadErrors=[];let duplicates=0,added=0,checkpointFailed=0,online=0,queue=false,paused=false
   if(!files.length)return
   if(files.length>MAX_SLIDES){input.value='';return alert('Choose up to 100 photos at a time.')}
   const review=manual.checked
-  importing=true;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=true
+  importing=true;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=true;prev.disabled=next.disabled=true;list.inert=true
   errors.hidden=true;errors.querySelector('ul').replaceChildren()
   let db
   try{
+   status.textContent=files.length+' selected by your phone. Starting one-photo-at-a-time upload...'
+   queue=await window.cloudCards.beginPhotoQueue()
    db=await openPhotoStage()
    const existing=new Set(d.slides.map(s=>s.photo).filter(Boolean))
    for(const slide of d.slides){
     if(!slide.photo&&slide.photoRef)try{await window.cloudCards.hydrate(slide,'photo');if(slide.photo)existing.add(slide.photo)}catch{}
    }
+   // Finish any previously queued files before opening another native file.
+   if(queue)for(const slide of d.slides.filter(s=>s.uploadId||!s.photoRef)){
+    if(!slide.photo)continue
+    try{await window.cloudCards.attachPhoto(d,slide)}catch(e){uploadErrors.push({name:'Previously added photo',message:e.message});if(uploadErrors.length>=2){paused=true;break}}
+   }
    for(const [i,f] of files.entries()){
     if(d.slides.length>=MAX_SLIDES)break
-    status.textContent='Preparing '+(i+1)+' / '+files.length+' - '+d.slides.length+' kept in list...'
+    status.textContent='Reading '+(i+1)+' / '+files.length+' selected - '+d.slides.filter(s=>s.photoRef&&!s.uploadId).length+' attached online...'
     await new Promise(resolve=>setTimeout(resolve,0))
     let decoded
     try{
      decoded=await decodeSelection(f,review)
      const photo=review?await cropSlide(decoded.image,i+1,files.length):autoFrameSlide(decoded.image)
+     decoded.release();decoded=null
      if(photo){
       if(existing.has(photo))duplicates++
       else{
        const slide={photo,uploadId:crypto.randomUUID()}
        if(!await photoCheckpoint(d,slide,db))checkpointFailed++
        d.slides.push(slide);existing.add(photo);added++
-       window.cloudCards.textChanged(d)
-       if(added%15===0){render();clearTags()}
+       window.cloudCards.textChanged(d);window.cloudCards.changed()
+       if(queue&&!paused){
+        status.textContent='Uploading and attaching '+(i+1)+' / '+files.length+' selected. Please keep this page open...'
+        try{await window.cloudCards.attachPhoto(d,slide);online++}catch(e){uploadErrors.push({name:f.name,message:e.message});if(uploadErrors.length>=2)paused=true}
+       }else if(paused){status.textContent='Connection interrupted; keeping photo '+(i+1)+' / '+files.length+' locally for retry.'}
+       // The phone never has to construct or decode a growing preview strip during the import.
       }
      }
     }catch(e){failed.push({name:f.name,message:e?.message||'Unknown image error'})}
@@ -225,15 +244,16 @@ function setupSlides(editor,d){
    }
   }finally{
    db?.close()
-   input.value='';importing=false;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=false;render()
+   if(queue)window.cloudCards.endPhotoQueue()
+   input.value='';importing=false;picker.disabled=browsePicker.disabled=browse.disabled=toggle.disabled=manual.disabled=false;list.inert=false;render()
   }
   if(added)clearTags()
   if(checkpointFailed)status.textContent=d.slides.length+' photos added; local recovery unavailable. Keep this page open until online saving finishes.'
-  if(duplicates&&!failed.length)status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos. '+duplicates+' already-added photo(s) skipped.'
-  if(failed.length){
-   status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos kept. '+failed.length+' could not be opened. Choose only the missing photos from device files in another batch; this list will stay.'
+  if(!failed.length&&!uploadErrors.length&&!checkpointFailed)status.textContent=d.slides.length+' of '+MAX_SLIDES+' photos kept. '+online+' newly attached online from '+files.length+' selected.'+(duplicates?' '+duplicates+' duplicate(s) skipped.':'')
+  if(failed.length||uploadErrors.length){
+   status.textContent=d.slides.length+' of '+MAX_SLIDES+' kept, '+d.slides.filter(s=>s.photoRef&&!s.uploadId).length+' attached online; '+files.length+' selected this time. '+failed.length+' unreadable, '+uploadErrors.length+' online attach issue(s). '+(uploadErrors.length?'Use Save project online to retry kept photos. ':'')+(failed.length?'Select only unreadable files again from device files.':'')
    errors.hidden=false
-   for(const f of failed){const li=document.createElement('li');li.textContent=f.name+' - '+f.message;errors.querySelector('ul').append(li)}
+   for(const f of [...failed,...uploadErrors]){const li=document.createElement('li');li.textContent=f.name+' - '+f.message;errors.querySelector('ul').append(li)}
   }
  }
  picker.onchange=()=>importSelection(picker)
