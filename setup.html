@@ -9,29 +9,79 @@ dialog{width:min(450px,96vw);padding:0;border:0;border-radius:20px;text-align:ce
 header{padding:32px;background:radial-gradient(ellipse at 90% 120%,#33725b,transparent 70%),#103b32;border-radius:22px;color:#fff9eb}header h1{font-size:clamp(30px,5vw,52px);line-height:1.1;margin:14px 0}header a,.year{color:#f4d299}.year{font-size:12px;letter-spacing:2px}h2{margin:8px 0 16px}section,article{padding:clamp(15px,3vw,28px)}details{padding:14px 0;border-top:1px solid #ddd4c3}summary{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.15)}#links a{color:#174e3c;display:block;padding:6px 0}#count,span{font:14px system-ui;color:#617469}textarea{resize:vertical}button{max-width:100%}article{border-left:4px solid #b4904b}#status{font-weight:600}#sheet{padding-bottom:20px}@media print{#sheet{padding:0}canvas{break-inside:avoid}}
 
 .settingsbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.settingsbar a{font-weight:650;color:inherit}.pill{display:inline-block;border:1px solid #d9ceaf;border-radius:30px;padding:6px 12px;background:#f8f2e3;color:#154435}.actions{display:flex;flex-wrap:wrap;gap:6px}.actions button{margin:0}.cloud-status{font-size:14px;line-height:1.5;color:#617469;overflow-wrap:anywhere}.cloud-actions{padding:12px 0;border-top:1px solid #e4ddcb;margin-top:14px}.cloud-actions[hidden],#logout[hidden],#cloudUid[hidden]{display:none}.linkbox{font:13px system-ui;word-break:break-all;color:#174e3c}.small-note{font-size:13px;color:#617469}.danger{color:#963932!important}button:disabled{opacity:.5;cursor:not-allowed}#defaultNote{min-height:90px}#cloudUid{overflow-wrap:anywhere}article h3{margin:0 0 12px}.gmark{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;background:white;color:#4285f4;border-radius:50%;margin-right:8px;font:bold 18px Arial}.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.card-grid{grid-template-columns:1fr}.actions button{width:100%}.settingsbar{align-items:flex-start}}@media print{.cloud-actions{display:none}}
+[hidden]{display:none!important}
+@media screen{
+body{margin:0 auto;padding:60px 16px;max-width:620px;background:radial-gradient(ellipse at top,#fffdf1,#faf4e4 65%,#ede9d5) fixed;min-height:100vh}
+body.welcome{min-height:100svh;display:grid;place-items:center;max-width:448px}
+#lights{position:absolute;top:0;left:0;width:100%;height:62px;overflow:hidden;pointer-events:none}
+#lights svg{position:absolute;left:50%;transform:translateX(-50%);width:1800px}
+section,article{box-shadow:0 9px 28px #5043280a;border-color:#e6ddc8;background:#fffdf6}
+#front{text-align:center;width:100%;padding:24px;box-shadow:0 18px 50px #67582d15;border-radius:28px}
+#front svg{width:95%;max-width:300px}
+h1,h2{letter-spacing:-1.2px;line-height:1.1}h1{font-size:clamp(31px,7vw,40px);margin:10px 0}h2{font-size:27px}
+.eyebrow{font:bold 11px system-ui;letter-spacing:2.4px;color:#9d432c}
+#front p{font-size:15px;color:#52695e;margin:12px auto 18px;max-width:290px}
+button,button:last-child{border:0;background:#e9efdf;color:#174e3c;border-radius:14px;box-shadow:0 3px #cdd9c1;font-size:15px}
+button.primary,#login,#importNames,#tags,article .actions button:first-child{background:#155441;color:white;box-shadow:0 4px #09392d}
+button:active{transform:translateY(2px);box-shadow:none}
+#front button{width:100%;margin:6px 0 12px}
+a{color:#215844;font-weight:600;font-size:14px}
+#front small{display:block;font-size:13px;color:#63766b;margin:4px 0 18px}
+input:focus,textarea:focus{outline:2px solid #b48b43}
+nav{display:flex;gap:5px;margin:22px 0}nav button{flex:1;padding:10px 1px;margin:0;font-size:14px}
+article h3{font:bold 24px Georgia}
+#status:not(:empty){padding:12px;background:#fff5cf;border-radius:12px}
+#list input{min-width:0}#list article{overflow-wrap:anywhere}
+#chips{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+}
 </style>
-<header><div class=year>✦　 KOLKATA　 /　 2027</div><h1>New Year Card Studio</h1><p>Personalize your greetings and print a QR tag for each guest.</p><a href="index.html#to=Friend" target="_blank" rel=noopener>Open the 3D greeting ↗</a></header>
-<section id=settings><div class=settingsbar><h2>1 Sender settings</h2><span class=pill id=connectionLabel>Local mode</span></div>
-<p class=small-note>Only the sender uses this studio. Recipients see the greeting, not settings. Text drafts are saved in this browser; save a project JSON to retain local photo and music uploads.</p>
-<div class=actions><button id=login disabled><span class=gmark>G</span> Sign in with Google</button><button id=logout hidden>Sign out</button><button id=reloadCloud disabled>Load sent cards</button></div>
-<p id=cloudStatus class=cloud-status role=status>Checking Google connection...</p><p id=cloudUid hidden class=small-note></p>
-<label>Default greeting<textarea id=defaultNote rows=3 maxlength=180></textarea></label>
+<body class=welcome>
+<div id=lights aria-hidden=true></div>
+<section id=front>
+<svg viewBox="0 0 300 180" aria-hidden="true">
+<defs><linearGradient id="green" x2=".3" y2="1"><stop stop-color="#46977a"/><stop offset="1" stop-color="#0c473a"/></linearGradient>
+<g id="burst" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M0 -12V-27M0 12V27M12 0H27M-12 0H-27M9 9L17 17M9 -9L17 -17M-9 9L-17 17M-9 -9L-17 -17"/></g>
+<path id="spark" d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10" fill="#ecae38"/></defs>
+<ellipse cx="150" cy="165" rx="92" ry="8" fill="#eee5cc"/>
+<use href="#burst" transform="translate(61 54) rotate(15)" color="#de6446"/><use href="#burst" transform="translate(237 36) scale(1.18)" color="#efb039"/>
+<use href="#spark" x="29" y="109"/><use href="#spark" x="264" y="120"/><use href="#spark" x="95" y="16"/>
+<g transform="rotate(-6 150 103)">
+<path d="M66 79L143 24Q150 19 157 24L234 79V150H66" fill="#103e36"/>
+<rect x="81" y="40" width="138" height="100" rx="8" fill="#fff2d2" stroke="#e3bc76" stroke-width="2"/>
+<text x="150" y="89" fill="#b74030" font-family="Georgia" font-weight="bold" font-size="43" text-anchor="middle">2027</text>
+<path d="M66 77L150 124L234 77V150Q234 157 227 157H73Q66 157 66 150Z" fill="url(#green)"/>
+<path d="M68 155L150 104L232 155" fill="#22604d" stroke="#ecc573" stroke-width="1.5"/>
+<circle cx="150" cy="118" r="19" fill="#932b22"/><circle cx="150" cy="116" r="16" fill="#cc4931" stroke="#f4784a" stroke-width="2"/><use href="#spark" x="150" y="116"/></g></svg>
+<div class=eyebrow>KOLKATA　✦　2027</div><h1>New Year Studio</h1>
+<p>Write a wish, tuck in a photo and print a personal QR tag for each guest.</p>
+<div id=account><button id=login disabled><span class=gmark>G</span> Sign in with Google</button>
+<button id=logout hidden>Sign out</button><button id=reloadCloud disabled>Load sent cards</button>
+<div id=cloudStatus role=status class=cloud-status></div><div id=cloudUid hidden class=small-note></div></div>
+<label style="display:block;text-align:left;font-size:14px">Your first name<input id=profile autocomplete=given-name maxlength=36 required></label><button id=enter class=primary>Open on this device →</button><small>Text drafts stay in this browser.</small>
+<a href="index.html#to=Friend" target="_blank" rel=noopener>Preview a greeting ↗</a></section>
+<main hidden>
+<div class=settingsbar><div class=eyebrow>NEW YEAR　✦　2027</div><button id=back>Home</button></div>
+<div class=settingsbar><h1>Card studio</h1><span class=pill id=connectionLabel>Local mode</span></div>
+<div id=connected></div>
+<nav><button>1. Guests</button><button>2. Cards</button><button>3. QR tags</button></nav>
+<section id=settings class=stage><h2>Who’s on your list?</h2>
 <label>From<input id=host value=Aniruddha maxlength=36></label>
+<label>Default greeting<textarea id=defaultNote rows=3 maxlength=180></textarea></label>
 <label>Guest list<textarea id=bulk rows=3 placeholder="Paste names here, one per line or separated by commas"></textarea></label>
 <button id=importNames>Add names</button> <span>Only first names appear on cards and tags.</span>
-<details><summary>Save or reopen a project</summary>
+<div id=chips></div><details><summary>Save or reopen a project</summary>
 <p>Save before leaving. Photos and songs stay on this device until you publish them. Keep your project file private.</p>
 <button id=save>Save project</button><label>Open project<input type=file id=load accept=".json"></label></details>
 <details><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani.github.io/new-year-2027/"></label></details>
 </section>
-<h2>2 Edit each send <span id=count></span></h2>
+<div class=stage><h2>Personalize cards <span id=count></span></h2>
 <div id=list></div>
 <button id=add>+ Add recipient</button>
-<section><h2>3　Create QR tags</h2>
+<button class=primary id=next>Continue to QR tags →</button></div><section class=stage><h2>Create QR tags</h2>
 <p>A published live card uses a stable, editable link. Other cards use a fixed link or static export. Anyone with the link can open the card.</p>
 <details id=mediaHelp><summary>Using personal photos or songs?</summary><p>Export the website ZIP. Publish its extracted contents at the site address above before printing the tags for those cards. The same project reuses the same media folders. Published files are public.</p><button id=export>Export website ZIP</button></details>
 <button id=tags>Create QR for all</button><button id=downloadTags>Download all PNGs</button><button id=print>Print all tags</button>
-<p role=status id=status></p><div id=links></div></section>
+<div id=links></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
 <dialog><iframe sandbox="allow-scripts" allow="autoplay"></iframe><button onclick="this.parentElement.close()">Close preview</button></dialog>
 <script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
@@ -46,11 +96,12 @@ if(stored){$('#host').value=stored.host||'Aniruddha';$('#base').value=stored.bas
 function sender(d){return first(d.sender||$('#host').value)}
 function defaults(){return noteDefault.value.trim()||standard}
 function saveDraft(){try{localStorage.setItem('ny-studio-settings-v9',JSON.stringify({host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value,cards:cards.map(({photo,song,...d})=>d)}))}catch{}}
-function refreshCardLinks(){document.querySelectorAll('.cloud-actions').forEach(el=>{el.hidden=false;el.querySelectorAll('[data-cloud]').forEach(b=>b.disabled=!window.cloudCards?.authorized)})}
+function refreshCardLinks(){document.querySelectorAll('.cloud-actions').forEach(el=>{el.hidden=!window.cloudCards?.authorized;el.querySelectorAll('[data-cloud]').forEach(b=>b.disabled=!window.cloudCards?.authorized)})}
 window.refreshCardLinks=refreshCardLinks
 window.loadCloudRecords=rows=>{for(const d of rows){const i=cards.findIndex(c=>c.id===d.id);if(i>=0){$('#list').children[i].remove();cards.splice(i,1)};add(d)}saveDraft();clearTags()}
 
 function clearTags(){
+ $('#chips').replaceChildren(...cards.filter(c=>c.name.trim()).map(c=>{let chip=document.createElement('span');chip.className='pill';chip.textContent=first(c.name);return chip}))
  $('#count').textContent='('+cards.length+')'
  $('#sheet').replaceChildren();$('#links').replaceChildren();statusEl.textContent='';saveDraft()
 }
@@ -62,7 +113,7 @@ $('#importNames').onclick=()=>{
  if(empty>=0){cards[empty].name=name;$('#list').children[empty].querySelector('input').value=name}
  else add({id:crypto.randomUUID(),name,message:defaults()})
  }
- $('#bulk').value='';clearTags()
+ $('#bulk').value='';clearTags();stage(1)
 }
 
 function download(blob,name){
@@ -136,5 +187,36 @@ $('#export').onclick=async()=>{
  statusEl.textContent='Keep your project JSON private. Publish only the files inside the website ZIP.'
 }
 </script>
-<script src=tags.js></script><script src=cloud-config.js></script><script src=studio-cloud.js></script></html>
+<script src=tags.js></script><script src=cloud-config.js></script><script src=studio-cloud.js></script><script>
+const front=$('#front'),main=$('main'),account=$('#account')
+const tabs=[...document.querySelectorAll('nav button')]
+function stage(i){
+ document.querySelectorAll('.stage').forEach((el,j)=>el.hidden=i!==j)
+ tabs.forEach((el,j)=>el.classList.toggle('primary',i===j))
+ $('#sheet').hidden=i!==2
+ window.scrollTo(0,0)
+}
+tabs.forEach((el,i)=>el.onclick=()=>stage(i))
+$('#next').onclick=()=>{if(valid())stage(2)}
+function openStudio(open){
+ front.hidden=open;main.hidden=!open;document.body.classList.toggle('welcome',!open)
+ if(open)$('#connected').append(account);else front.insertBefore(account,$('#enter'))
+ stage(0)
+}
+const profile=$('#profile')
+profile.value=first($('#host').value)
+profile.onkeydown=e=>{if(e.key==='Enter')$('#enter').click()}
+profile.oninput=e=>e.stopPropagation()
+$('#enter').onclick=()=>{
+ if(!first(profile.value)){profile.value='';profile.reportValidity();return}
+ $('#host').value=first(profile.value);clearTags();openStudio(true)
+}
+$('#back').onclick=()=>{profile.value=first($('#host').value);openStudio(false)}
+if(!window.NEW_YEAR_FIREBASE?.projectId)account.hidden=true
+else{
+ $('#enter').className=''
+ new MutationObserver(()=>{if(window.cloudCards?.authorized&&main.hidden)openStudio(true)}).observe($('#connectionLabel'),{childList:true})
+}
+$('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
+</script></html>
 
