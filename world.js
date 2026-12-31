@@ -10,10 +10,10 @@ export function start3D(o){
  const texture=new T.TextureLoader().load('midnight.png',done,undefined,done)
  texture.colorSpace=T.SRGBColorSpace
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
- uniforms:{photo:{value:texture},level:{value:.5}},depthWrite:false,depthTest:false,
+ uniforms:{photo:{value:texture},zoom:{value:1},level:{value:.5}},depthWrite:false,depthTest:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
- fragmentShader:`varying vec2 v;uniform sampler2D photo;uniform float level;
- void main(){gl_FragColor=texture2D(photo,vec2(v.x,.328+.672*(v.y-level)/(1.-level)));
+ fragmentShader:`varying vec2 v;uniform sampler2D photo;uniform float level,zoom;
+ void main(){gl_FragColor=texture2D(photo,vec2(.5+(v.x-.5)/zoom,.328+.672*(v.y-level)/((1.-level)*zoom)));
  #include <colorspace_fragment>
  }`}))
  sky.frustumCulled=false;sky.renderOrder=-100;world.add(sky)
@@ -83,7 +83,7 @@ export function start3D(o){
  // Project a logarithmic grid onto the river. Most vertices stay near the boat.
  const reflectedCamera=new T.PerspectiveCamera()
  const water=new T.Mesh(new T.PlaneGeometry(2,2,164,144),new T.ShaderMaterial({
- uniforms:{mirror:{value:target.texture},clock:{value:0},level:{value:.5},resolution:{value:new T.Vector2()}},
+ uniforms:{mirror:{value:target.texture},clock:{value:0},zoom:{value:1},level:{value:.5},resolution:{value:new T.Vector2()}},
  vertexShader:`uniform float clock;varying vec3 wp;
  void main(){
   float d=.42*exp(8.14*uv.y);
@@ -97,7 +97,7 @@ export function start3D(o){
   wp.y=-29.+h*(1.-smoothstep(9.,65.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`,
- fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
+ fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level,zoom;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
  float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
  float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y)-.5;}
  void main(){
@@ -106,7 +106,7 @@ export function start3D(o){
   vec2 q=wp.xz-vec2(.54,.08)*clock;
   // Keep distant ripples below the pixel frequency and break up nearby highlights.
   float detail=1.-smoothstep(.025,.35,length(fwidth(q)));
-  vec2 p=vec2(uv.x*resolution.x/resolution.y*87.,log(1.+f*5.)*155.);
+  vec2 p=vec2((uv.x-.5)*resolution.x/(resolution.y*zoom)*87.,log(1.+f*5./zoom)*155.);
   float t=clock;
   float swell=n(q*vec2(.86,2.4)+vec2(0.,t*.36));
   float chop=n(p+vec2(1.05,-.7)*t);
@@ -210,20 +210,20 @@ export function start3D(o){
  let push=0
  function pose(){
  const ease=push*push*(3-2*push)
- dist=630-(aspect<1?88:126)*ease
- // Lift the span clear of the letter on tall displays.
- const horizon=aspect<1?.625+.135*ease:.528+.052*ease
- if(level!==horizon){
-  level=horizon
+ // Optical zoom about a fixed horizon. Never translate the observer through the waves.
+ const zoom=1+(aspect<1?.105:.12)*ease
+ if(camera.zoom!==zoom){
+  camera.zoom=zoom
+  camera.updateProjectionMatrix()
   camera.projectionMatrix.elements[9]=1-2*level
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-  sky.material.uniforms.level.value=water.material.uniforms.level.value=level
  }
+ sky.material.uniforms.zoom.value=water.material.uniforms.zoom.value=zoom
  camera.position.set(dist*Math.sin(angle),-26,-dist*Math.cos(angle));camera.lookAt(0,-26,0)
  camera.updateMatrixWorld()
  }
  function resize(){
- W=innerWidth;H=innerHeight;aspect=W/H;level=aspect<1?.625:.528;dist=630
+ W=innerWidth;H=innerHeight;aspect=W/H;level=aspect<1?.752:.58;dist=630
  renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(W*H))))
  renderer.setSize(W,H)
  camera.aspect=aspect;camera.fov=360/pi*Math.atan(Math.max(334/aspect,185)/dist)
@@ -251,7 +251,7 @@ export function start3D(o){
   card.render(renderer,time,leanX,leanY,dt)
   if(!o.still)requestAnimationFrame(draw);return
  }
- const boatDepth=Math.min(2.6,1.28*aspect);const span=2*Math.tan(camera.fov*pi/360)*boatDepth
+ const boatDepth=Math.min(2.6,1.28*aspect);const span=2*Math.tan(camera.fov*pi/360)*boatDepth/camera.zoom
  boat.position.copy(camera.position).add(new V(-span*.37*aspect,-span*(level-.065),-boatDepth).applyQuaternion(camera.quaternion))
  
  boat.scale.setScalar(span*aspect*.073)
@@ -265,7 +265,7 @@ export function start3D(o){
  for(let j=-1;j<=1;j++)burst(W*(center+j*.16),H*(.078+.074*Math.abs(j)+Math.random()*.052),1000+(j+1)*172,j*97)
  }
  animateFire(now)
- water.material.uniforms.clock.value=time
+ water.material.uniforms.clock.value=time*.38
  boat.visible=water.visible=false
  renderer.autoClear=true;renderer.setRenderTarget(target)
  reflectedCamera.copy(camera);reflectedCamera.position.y=-32
