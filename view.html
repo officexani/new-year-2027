@@ -2,10 +2,11 @@
 const msg=document.getElementById('msg'),id=new URLSearchParams(location.search).get('id')
 try{
  if(!/^[a-f0-9-]{36}$/.test(id||''))throw Error('Greeting unavailable.')
- const response=await fetch('/greeting?id='+id)
+ const response=await fetch('/greeting?id='+id,{cache:'no-store'})
  if(!response.ok)throw Error('This greeting is no longer available.')
  const d=await response.json(),data={name:String(d.name).slice(0,48),host:String(d.host).slice(0,36),message:String(d.message).slice(0,180)}
  for(const k of ['photo','song'])if(d[k+'Url']){const u=new URL(d[k+'Url']);if(u.protocol==='https:'&&!u.username&&!u.password)data[k]=u.href}
+ for(const k of ['photo','song'])if(d[k])data[k]=d[k]
  const res=await fetch('index.html',{cache:'no-cache'});if(!res.ok)throw Error('Could not load the greeting.')
  const html=(await res.text()).replace('/*payload*/{}',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
  document.open();document.write(html);document.close()

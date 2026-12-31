@@ -53,7 +53,7 @@ article h3{font:bold 24px Georgia}
 <path d="M68 155L150 104L232 155" fill="#22604d" stroke="#ecc573" stroke-width="1.5"/>
 <circle cx="150" cy="118" r="19" fill="#932b22"/><circle cx="150" cy="116" r="16" fill="#cc4931" stroke="#f4784a" stroke-width="2"/><use href="#spark" x="150" y="116"/></g></svg>
 <div class=eyebrow>KOLKATA　✦　2027</div><h1>New Year Studio</h1>
-<p>Write a wish, tuck in a photo and print a personal QR tag for each guest.</p>
+<p>Print a QR tag for each guest today. Add photos and music later, using the same link.</p>
 <div id=account><div id=login style="display:flex;justify-content:center;margin:15px 0">Loading Google sign-in…</div>
 <div id=cloudStatus role=status class=cloud-status>Sign in to save and reopen your cards on any device.</div>
 <div id=cloudUid class=small-note></div><button id=saveCloud hidden class=primary>Save project online</button><button id=logout hidden>Sign out</button></div>
@@ -67,19 +67,19 @@ article h3{font:bold 24px Georgia}
 <label>From<input id=host value=Aniruddha maxlength=36></label>
 <label>Default greeting<textarea id=defaultNote rows=3 maxlength=180></textarea></label>
 <label>Guest list<textarea id=bulk rows=3 placeholder="Paste names here, one per line or separated by commas"></textarea></label>
-<button id=importNames>Add names</button> <span>Only first names appear on cards and tags.</span>
+<button id=importNames>Add names</button> <button id=jumpQR>Set up QR tags →</button><p class=small-note>Only first names appear. You can print tags before you add photos or music.</p>
 <div id=chips></div><details><summary>Save or reopen a project</summary>
 <p>Save a backup with your photos and songs. Online drafts are private until you publish a card. Keep your project file private.</p>
 <button id=save>Save project</button><label>Open project<input type=file id=load accept=".json"></label></details>
-<details><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani-new-year-2027.officexani.workers.dev/"></label></details>
+<details hidden><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani-new-year-2027.officexani.workers.dev/"></label></details>
 </section>
 <div class=stage><h2>Personalize cards <span id=count></span></h2>
 <div id=list></div>
 <button id=add>+ Add recipient</button>
-<button class=primary id=next>Continue to QR tags →</button></div><section class=stage><h2>Create QR tags</h2>
-<p>A published live card uses a stable, editable link. Other cards use a fixed link or static export. Anyone with the link can open the card.</p>
-<details id=mediaHelp><summary>Using personal photos or songs?</summary><p>Export the website ZIP. Publish its extracted contents at the site address above before printing the tags for those cards. The same project reuses the same media folders. Published files are public.</p><button id=export>Export website ZIP</button></details>
-<button id=tags>Create QR for all</button><button id=downloadTags>Download all PNGs</button><button id=print>Print all tags</button>
+<button class=primary id=next>Make QR tags for everyone →</button></div><section class=stage><h2>Create QR tags</h2>
+<p>You can print tags before choosing photos or music. Add files later and the same QR opens the updated card. Anyone with the link can see it. Scan or open a link, tap the glowing dot for sound, then tap the envelope and unfold the photo to read the wish.</p>
+<details id=mediaHelp hidden><button id=export>Export website ZIP</button></details>
+<button id=tags>Create links &amp; QR tags</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
 <div id=links></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
 <dialog><iframe sandbox="allow-scripts" allow="autoplay"></iframe><button onclick="this.parentElement.close()">Close preview</button></dialog>
@@ -99,6 +99,7 @@ window.loadCloudRecords=rows=>{for(const d of rows){const i=cards.findIndex(c=>c
 
 function clearTags(){
  $('#chips').replaceChildren(...cards.filter(c=>c.name.trim()).map(c=>{let chip=document.createElement('span');chip.className='pill';chip.textContent=first(c.name);return chip}))
+ $('#downloadTags').hidden=$('#print').hidden=true
  $('#count').textContent='('+cards.length+')'
  $('#sheet').replaceChildren();$('#links').replaceChildren();statusEl.textContent='';saveDraft()
 }
@@ -119,36 +120,58 @@ function download(blob,name){
 function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  cards.push(d);clearTags()
  let el=document.createElement('article')
- el.innerHTML='<h3>Recipient card</h3><div class=card-grid><label>To<input maxlength=48 placeholder="First name"></label><label>From (optional override)<input maxlength=36 placeholder="Use sender default"></label></div><label>Handwritten message<textarea rows=4 maxlength=180></textarea></label><details><summary>Photo &amp; music</summary><label>Cover photo (rose by default)<input type=file accept="image/png,image/jpeg,image/webp"></label><button>Clear image</button><label>Song (MP3 recommended)<input type=file accept="audio/*"></label><button>Clear song</button><label>Published photo URL (optional)<input type=url placeholder="https://…"></label><label>Published music URL (optional)<input type=url placeholder="https://…"></label><p class=small-note>Live cards use HTTPS media links. For local uploads, export the static website ZIP first.</p></details><div class=actions><button>Preview card</button><button>Remove recipient</button></div><div class=cloud-actions><div class=actions><button data-cloud disabled>Publish / update this card</button><button data-cloud disabled>Copy live link</button><button data-cloud disabled class=danger>Unpublish</button></div><p class=linkbox></p></div>'
+ el.innerHTML='<h3>Recipient card</h3><div class=card-grid><label>To<input maxlength=48 placeholder="First name"></label><label>From (optional override)<input maxlength=36 placeholder="Use sender default"></label></div><label>Handwritten message<textarea rows=4 maxlength=180></textarea></label><details open><summary>Photo &amp; music</summary><p class=mediaStatus role=status></p><label>Cover photo (rose by default)<input type=file accept="image/png,image/jpeg,image/webp"></label><button>Clear image</button><label>Song (MP3 recommended)<input type=file accept="audio/*"></label><button>Clear song</button><label>Or paste a direct photo link<input type=url placeholder="https://…"></label><label>Or paste a direct audio link<input type=url placeholder="https://…"></label><p class=small-note>Use your own files or direct HTTPS file links that allow browser downloads. After sharing, changing a file updates that same link automatically. Anyone with the shared card can access its media.</p></details><div class=actions><button>Preview card</button><button>Remove recipient</button></div><div class=cloud-actions><div class=actions><button data-cloud disabled>Share card</button><button data-cloud disabled>Copy link</button><button data-cloud disabled class=danger>Disable link</button></div><p class=linkbox></p></div>'
  $('#list').append(el)
  let [n,h,m,img,song,photoUrl,songUrl]=el.querySelectorAll('input,textarea'),[ci,cs,p,r,publish,copy,revoke]=el.querySelectorAll('button')
  const title=el.querySelector('h3'),link=el.querySelector('.linkbox')
  function updateTitle(){title.textContent=d.name.trim()||'New recipient'}
- for(let [f,k] of [[n,'name'],[h,'sender'],[m,'message'],[photoUrl,'photoUrl'],[songUrl,'songUrl']]){f.value=d[k]||'';f.oninput=()=>{d[k]=f.value;updateTitle();clearTags()}}
+ for(let [f,k] of [[n,'name'],[h,'sender'],[m,'message'],[photoUrl,'photoUrl'],[songUrl,'songUrl']]){f.value=d[k]||'';f.oninput=()=>{d[k]=f.value;if(k.endsWith('Url')){const key=k.slice(0,-3);delete d[key];delete d[key+'Name'];(key==='photo'?img:song).value='';(key==='photo'?ci:cs).style.display='none';window.cloudCards.mediaChanged(d,key)}updateTitle();clearTags()}}
  updateTitle();link.textContent=d.liveUrl||''
- publish.onclick=async()=>{if(!valid([d]))return;try{publish.disabled=true;if((d.photo&&!d.photoUrl)||(d.song&&!d.songUrl))throw Error('For live links use published HTTPS photo/music URLs, or remove the local upload.');const url=await window.cloudCards.publish(d,sender(d),$('#base').value);d.liveUrl=url;link.textContent=url;clearTags();statusEl.textContent='Live card saved. The same link will show future edits.'}catch(e){statusEl.textContent=e.message}finally{refreshCardLinks()}}
- copy.onclick=async()=>{if(!d.liveUrl){statusEl.textContent='Publish this card first.';return}try{await navigator.clipboard.writeText(d.liveUrl);statusEl.textContent='Live link copied.'}catch{link.textContent=d.liveUrl;statusEl.textContent='Select and copy the link.'}}
- revoke.onclick=async()=>{if(!d.liveUrl||!confirm('Unpublish this live card? Its link will stop working.'))return;try{await window.cloudCards.unpublish(d.id);delete d.liveUrl;link.textContent='Unpublished';saveDraft();clearTags()}catch(e){statusEl.textContent=e.message}}
+ el.querySelector('.mediaStatus').textContent=d.liveUrl?'Live · Replace a photo or song here to update the same QR.':'Optional · Add files now or after printing your QR.'
+ const hint=document.createElement('p');hint.className='small-note';hint.setAttribute('role','status');el.append(hint)
+ let lastSent=''
+ async function share(useMenu){
+ if(!valid([d]))return
+ publish.disabled=copy.disabled=true
+ try{
+ hint.textContent='Preparing your card…'
+ const version=JSON.stringify([sender(d),d.name,d.message,d.photoUrl,d.songUrl,d.photo,d.song])
+ const url=d.liveUrl&&lastSent===version?d.liveUrl:await window.cloudCards.publish(d,sender(d))
+ lastSent=version
+ d.liveUrl=url;link.textContent=url;clearTags()
+ hint.textContent='Link ready. Tap Share card again if your phone needs another tap.'
+ if(useMenu&&navigator.share&&navigator.userActivation?.isActive!==false){
+ try{await navigator.share({title:'Happy New Year, '+first(d.name)+'!',url});hint.textContent='Link ready.';return}
+ catch(e){if(e.name==='AbortError'){hint.textContent='Sharing cancelled. The link is still active.';return}}
+ }
+ try{await navigator.clipboard.writeText(url);hint.textContent='Link copied. Paste it into your chat.'+(useMenu&&navigator.share?' Or tap Share card again to choose an app.':'')}
+ catch{hint.textContent='Tap Share card again or copy the link above.'}
+ }catch(e){hint.textContent=e.message}finally{refreshCardLinks()}
+ }
+ publish.onclick=()=>share(true)
+ copy.onclick=()=>share(false)
+ revoke.onclick=async()=>{if(!d.liveUrl||!confirm('Disable this link? Its link will stop working.'))return;try{await window.cloudCards.unpublish(d.id);delete d.liveUrl;link.textContent='Unpublished';saveDraft();clearTags()}catch(e){statusEl.textContent=e.message}}
  refreshCardLinks()
  for(let [f,k,b] of [[img,'photo',ci],[song,'song',cs]]){
- let refresh=()=>{b.hidden=!d[k];b.style.display=d[k]?'inline-block':'none';b.textContent='Clear '+k+' · '+(d[k+'Name']||'')}
+ let refresh=()=>{b.hidden=!(d[k]||d[k+'Ref']);b.style.display=(d[k]||d[k+'Ref'])?'inline-block':'none';b.textContent='Clear '+k+' · '+(d[k+'Name']||'')}
  refresh()
- b.onclick=()=>{delete d[k];delete d[k+'Name'];f.value='';refresh();clearTags()}
+ b.onclick=()=>{window.cloudCards.mediaChanged(d,k);delete d[k+'Url'];(k==='photo'?photoUrl:songUrl).value='';delete d[k];delete d[k+'Name'];f.value='';refresh();clearTags()}
  f.onchange=async()=>{
  let file=f.files[0];if(!file)return
- if(file.size>24000000){alert('Choose a file under 24 MB');f.value='';return}
+ if(file.size>11000000){alert('Choose a file under 11 MB');f.value='';return}
  f.disabled=true
  try{
  if(k==='photo'){
  let im=await createImageBitmap(file),c=document.createElement('canvas'),scale=Math.min(1,1500/Math.max(im.width,im.height))
  c.width=im.width*scale;c.height=im.height*scale;c.getContext('2d').drawImage(im,0,0,c.width,c.height);d[k]=c.toDataURL('image/webp',.91)
  }else d[k]=await new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(file)})
+ window.cloudCards.mediaChanged(d,k);delete d[k+'Url'];(k==='photo'?photoUrl:songUrl).value=''
  d[k+'Name']=file.name;refresh();clearTags();$('#mediaHelp').open=true
  }catch{alert('Could not read this file')}finally{f.disabled=false}
  }
  }
- p.onclick=()=>{if(!valid([d]))return;$('iframe').srcdoc=page(d,true);$('dialog').showModal()}
- r.onclick=()=>{if(d.liveUrl){statusEl.textContent='Unpublish the live card before removing its draft.';return}if(confirm('Remove this local draft?')){cards.splice(cards.indexOf(d),1);el.remove();clearTags()}}
+ p.onclick=async()=>{if(!valid([d]))return;p.disabled=true;hint.textContent='Preparing preview…';try{const ready=await prepareCard(d);$('iframe').srcdoc=page(ready,true);$('dialog').showModal();hint.textContent='Preview ready.'}catch(e){hint.textContent=e.message}finally{p.disabled=false}}
+ r.onclick=()=>{if(d.liveUrl){statusEl.textContent='Disable the link before removing its draft.';return}if(confirm('Remove this local draft?')){cards.splice(cards.indexOf(d),1);el.remove();clearTags()}}
 }
 $('dialog').onclose=()=>$('iframe').srcdoc=''
 $('#add').onclick=()=>add();if(Array.isArray(stored?.cards)&&stored.cards.length)stored.cards.filter(d=>d&&typeof d.name==='string'&&typeof d.message==='string'&&/^[a-f0-9-]{36}$/.test(d.id)).forEach(add);if(!cards.length)add()
@@ -158,18 +181,41 @@ function valid(arr=cards){
  for(const d of arr)for(const k of ['photoUrl','songUrl'])if(d[k]){try{const u=new URL(d[k]);if(u.protocol!=='https:'||u.username||u.password)throw Error()}catch{alert('Use valid HTTPS media URLs.');return false}}
  return true
 }
+const mediaCache=new WeakMap()
+async function prepareCard(d){
+ for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)
+ const ready={...d}
+ const cache=mediaCache.get(d)||{};mediaCache.set(d,cache)
+ for(const k of ['photo','song']){
+ const url=d[k+'Url']?.trim()
+ if(!url||d[k+'Ref']){delete ready[k+'Url'];continue}
+ if(cache[k]?.url!==url){
+ try{
+ const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(25000)})
+ if(!response.ok||Number(response.headers.get('content-length'))>11000000)throw Error()
+ const file=await response.blob()
+ if(file.size>11000000||!file.size||!(k==='photo'?/^image\/(png|jpeg|webp)$/:/^audio\//).test(file.type))throw Error()
+ if(k==='photo'){const im=await createImageBitmap(file);im.close()}
+ const value=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(file)})
+ cache[k]={url,value}
+ }catch{throw Error('Could not import the '+k+'. Use a direct downloadable file under 11 MB or clear the link and choose a file from your device.')}
+ }
+ ready[k]=cache[k].value;delete ready[k+'Url']
+ }
+ return ready
+}
 function page(d,preview){
  let payload={name:first(d.name),message:d.message,host:sender(d)}
  for(let k of ['photo','song'])if(d[k+'Url']){let u=new URL(d[k+'Url']);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use a valid HTTPS media URL');payload[k]=u.href}else if(d[k])payload[k]=preview?d[k]:k+(k==='photo'?'.webp':extension(d.song))
  return template.replace(/intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
 }
 function extension(s){return ({mp4:'.m4a','x-m4a':'.m4a',wav:'.wav' ,ogg:'.ogg',webm:'.webm','x-wav':'.wav',aac:'.aac',flac:'.flac'})[s.split(';')[0].split('/')[1]]||'.mp3'}
-$('#save').onclick=()=>{if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
+$('#save').onclick=async()=>{try{for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
 $('#load').onchange=async e=>{
  try{
  let j=JSON.parse(await e.target.files[0].text())
  if(!Array.isArray(j.cards)||!j.cards.every(d=>/^[a-f0-9-]{36}$/.test(d.id)&&typeof d.name==='string'&&typeof d.message==='string'))throw Error()
- cards=[];$('#list').replaceChildren();$('#host').value=j.host;$('#base').value=j.base;noteDefault.value=j.defaultNote||standard;j.cards.forEach(add);saveDraft()
+ cards=[];$('#list').replaceChildren();$('#host').value=j.host;$('#base').value=j.base;noteDefault.value=j.defaultNote||standard;j.cards.forEach(d=>{delete d.photoRef;delete d.songRef;add(d)});saveDraft()
  }catch{alert('Choose a saved card project.')}
 }
 $('#export').onclick=async()=>{
@@ -184,7 +230,7 @@ $('#export').onclick=async()=>{
  statusEl.textContent='Keep your project JSON private. Publish only the files inside the website ZIP.'
 }
 </script>
-<script src=tags.js></script><script>
+<script src="tags.js?v=media2"></script><script>
 const front=$('#front'),main=$('main'),account=$('#account')
 const tabs=[...document.querySelectorAll('nav button')]
 function stage(i){
@@ -195,10 +241,14 @@ function stage(i){
 }
 tabs.forEach((el,i)=>el.onclick=()=>stage(i))
 $('#next').onclick=()=>{if(valid())stage(2)}
+$('#jumpQR').onclick=()=>{
+ if($('#bulk').value.trim())$('#importNames').click()
+ if(valid())stage(2)
+}
 function openStudio(){
  front.hidden=true;main.hidden=false;document.body.classList.remove('welcome')
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js"></script></html>
+</script><script src="studio-cloud.js?v=media2"></script></html>
 

@@ -25,32 +25,28 @@ function tag(d,url){
  for(let x of [140,760])for(let [j,row] of ['0110110','1111111','1111111','0111110','0011100','0001000'].entries())for(let k=0;k<7;k++)if(row[k]==='1')g.fillRect(x-35+k*10,878+j*10,10,10)
  $('#sheet').append(c)
 }
-function make(){
- if(!valid())return false
- let u
- try{u=new URL($('#base').value);if(u.protocol!=='https:'||u.search||u.hash||u.username||u.password)throw Error()}catch{alert('Enter the published HTTPS folder address first.');return false}
- $('#sheet').replaceChildren()
- $('#links').replaceChildren()
- let media=0
- for(let d of cards){
-  const root=u.href.replace(/\/?$/,'/')
-  const params=new URLSearchParams({to:first(d.name),from:sender(d)})
-  if(d.message!==standard)params.set('note',d.message)
-  const hosted=!!(d.photo||d.song||d.photoUrl||d.songUrl)&&!d.liveUrl
-  if(hosted)media++
-  const url=d.liveUrl||(hosted?root+d.id+'/':root+'#'+params)
-  tag(d,url)
-  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener'
-  a.textContent=first(d.name)+(hosted?' · publish media first':'')+' ↗'
-  $('#links').append(a)
+async function make(){
+ if(!valid()||!window.cloudCards?.authorized)return
+ const button=$('#tags')
+ button.disabled=true
+ clearTags()
+ try{
+ for(const [i,d] of cards.entries()){
+ statusEl.textContent='Creating '+(i+1)+' of '+cards.length+' · '+first(d.name)
+ const url=await window.cloudCards.publish(d,sender(d))
+ d.liveUrl=url;saveDraft()
+ $('#list').children[i].querySelector('.linkbox').textContent=url
+ tag(d,url)
+ const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener'
+ a.textContent=first(d.name)+' ↗';$('#links').append(a)
  }
- statusEl.textContent=cards.length+' QR tags created.'+(media?' Publish the website ZIP before using the '+media+' media tag(s).':'')
- if(media)$('#mediaHelp').open=true
- return true
+ $('#downloadTags').hidden=$('#print').hidden=false
+ statusEl.textContent=cards.length+' cards ready. Open a name to check its greeting.'
+ }catch(e){statusEl.textContent+=' · '+e.message+' Earlier links remain active.'}
+ finally{button.disabled=false}
 }
-$('#tags').onclick=()=>{if(make())statusEl.scrollIntoView({block:'start'})}
+$('#tags').onclick=make
 $('#downloadTags').onclick=async()=>{
- if(!make())return
  const archive=new JSZip()
  Array.from($('#sheet').children).forEach((canvas,i)=>{
  const n=first(cards[i].name).replace(/[^a-z0-9_-]/gi,'_')
@@ -59,4 +55,4 @@ $('#downloadTags').onclick=async()=>{
  archive.file('links.txt',Array.from($('#links a'),a=>a.href).join('\n'))
  download(await archive.generateAsync({type:'blob'}),'New-Year-QR-tags.zip')
 }
-$('#print').onclick=()=>{if(make())window.print()}
+$('#print').onclick=()=>{window.print()}

@@ -31,6 +31,6 @@ V8: If autoplay audio is blocked, a small pulsing dot appears over the playing v
 
 ## Sign in and save
 
-Google identifies each host. Cloudflare Durable Objects store their separate drafts. Imported photos and songs count toward a 32 MB total serialized project limit. Only published cards are available through the public greeting endpoint. Use HTTPS media links for live cards. Website ZIP exports with local media need separate hosting.
+Google identifies each host. Cloudflare Durable Objects store their separate drafts. Each uploaded photo or song is saved in private Cloudflare Durable Object storage. The project stores file IDs. Shared cards have separate public copies. Only published cards are available through the public greeting endpoint. Choose a device file or a direct HTTPS file link allowing cross-origin downloads. Preview stays private. Share card or Copy link creates a snapshot with media on Cloudflare. Anyone with the link can access it. After sharing, uploading or clearing media automatically updates the same QR and link. Share again to change the message or disable the link to stop access. Creating QR tags shares all listed cards. Keep combined media below 11 MB per card.
 
 Run npm ci, node test.mjs, node prepare-cloud.cjs and npx wrangler deploy. Use your own Google web client ID in worker.mjs for a new deployment and register the Worker origin. No client secret is required. Old Firebase files are unused.

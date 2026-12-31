@@ -10,9 +10,12 @@ assert.equal((await send({action:'save',project,revision:0})).status,200)
 assert.deepEqual((await (await send({action:'load'})).json()).project,project)
 assert.equal((await send({action:'load',owner:'b'})).status,403)
 assert.equal((await send({action:'save',project,revision:0})).status,409)
-const card={name:'Ben'}
+const card={name:'Ben',photo:'data:image/webp;base64,'+'A'.repeat(900000)}
 await send({action:'publish',card})
 assert.deepEqual(await (await room.fetch(new Request('https://room/read'))).json(),card)
+await send({action:'updateMedia',fields:['song'],card:{song:'replacement'}})
+assert.deepEqual(await (await room.fetch(new Request('https://room/read'))).json(),{...card,song:'replacement'})
 await send({action:'unpublish'})
+assert.equal((await send({action:'updateMedia',fields:['song'],card:{song:'late'}})).status,409)
 assert.equal((await room.fetch(new Request('https://room/read'))).status,404)
 console.log('Storage test passed')

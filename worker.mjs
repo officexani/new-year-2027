@@ -24,13 +24,22 @@ export default {
   if(Number(req.headers.get('Content-Length'))>32000000)return error('Project exceeds 32 MB. Use media links or save a local project.',413)
   let d
   try{d=await req.json()}catch{return error('Invalid data')}
-  const card=['publish','unpublish'].includes(d?.action)
+  if(['putMedia','getMedia','removeMedia'].includes(d?.action)){
+   if(!validId(d.id))return error('Invalid file')
+   if(d.action==='putMedia'&&(typeof d.value!=='string'||d.value.length>15500000||!/^data:(image|audio)\/[a-z0-9.+-]+;base64,/i.test(d.value)))return error('Invalid photo or audio')
+   const body=d.action==='getMedia'?{action:'load',owner}:d.action==='removeMedia'?{action:'erase',owner}:{action:'save',revision:0,owner,project:d.value}
+   return room('media:'+owner+':'+d.id).fetch('https://room/write',{method:'POST',body:JSON.stringify(body)})
+  }
+  const card=['publish','unpublish','updateMedia'].includes(d?.action)
   if(card?!validId(d.id):!['load','save'].includes(d?.action))return error('Unknown request')
   if(d.action==='save'&&(!Array.isArray(d.project?.cards)||!d.project.cards.every(c=>validId(c.id)&&typeof c.name==='string'&&typeof c.message==='string')))return error('Invalid draft')
-  if(d.action==='publish'){
+  if(d.action==='publish'||d.action==='updateMedia'){
    const v=d.card
-   if(!v||!['name','host','message'].every(k=>typeof v[k]==='string'&&v[k].length<=180)||JSON.stringify(v).length>12000)return error('Invalid greeting')
-   d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
+   if(!v||!['name','host','message'].every(k=>typeof v[k]==='string'&&v[k].length<=180)||JSON.stringify(v).length>16000000)return error('Invalid greeting')
+   if([v.name,v.host,v.message].join('').length>320)return error('Greeting too long')
+   if(v.photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.photo))return error('Choose a PNG, JPEG or WebP photo')
+   if(v.song&&!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v.song))return error('Choose an audio file')
+   d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl','photo','song'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
   }
   return room(card?'card:'+d.id:'draft:'+owner).fetch('https://room/write',{method:'POST',body:JSON.stringify({...d,owner})})
  }
@@ -41,15 +50,26 @@ export class Room{
   const d=req.method==='GET'?null:await req.json()
   const row=this.sql.exec('SELECT part FROM chunks WHERE n=0').toArray()[0]
   const meta=row?JSON.parse(row.part):{}
+  if(!d&&meta.snapshot)return new Response(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join(''),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
   if(!d)return meta.card?reply(meta.card):error('This greeting is no longer available.',404)
   if(meta.owner&&meta.owner!==d.owner)return error('This card belongs to a different account.',403)
+  if(d.action==='updateMedia'){
+   if(!meta.card&&!meta.snapshot)return error('Link is disabled.',409)
+   const old=meta.card||JSON.parse(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join(''))
+   for(const k of ['photo','song'])if(d.fields?.includes(k)){
+    delete old[k+'Url']
+    if(d.card[k])old[k]=d.card[k];else delete old[k]
+   }
+   if(JSON.stringify(old).length>16000000)return error('Keep combined media below 11 MB.')
+   d.card=old;d.action='publish'
+  }
   if(d.action==='load'){
    const raw=this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join('')
    return reply({project:raw?JSON.parse(raw):null,revision:meta.revision||0})
   }
   if(d.action==='save'&&d.revision!==(meta.revision||0))return error('Another device saved changes. Save a local copy before reloading.',409)
-  const raw=d.action==='save'?JSON.stringify(d.project):''
-  const next={owner:d.owner,revision:(meta.revision||0)+1,card:d.action==='publish'?d.card:null}
+  const raw=d.action==='save'?JSON.stringify(d.project):d.action==='publish'?JSON.stringify(d.card):''
+  const next={owner:d.owner,revision:(meta.revision||0)+1,snapshot:d.action==='publish'}
   this.store.transactionSync(()=>{
    this.sql.exec('DELETE FROM chunks')
    this.sql.exec('INSERT INTO chunks VALUES(0,?)',JSON.stringify(next))
