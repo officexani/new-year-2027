@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Replace SET_OWNER_GOOGLE_UID with your own verified Google sign-in UID before deploying.
+  function owner() { return request.auth != null && request.auth.uid == 'SET_OWNER_GOOGLE_UID' && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+  function validCard(d) {
+   return d.keys().hasAll(['name','host','message','published']) &&
+    d.keys().hasOnly(['name','host','message','published','photoUrl','songUrl']) &&
+    d.name is string && d.name.size() > 0 && d.name.size() <= 48 &&
+    d.host is string && d.host.size() > 0 && d.host.size() <= 36 &&
+    d.message is string && d.message.size() > 0 && d.message.size() <= 180 &&
+    d.published is bool &&
+    (!('photoUrl' in d) || (d.photoUrl is string && d.photoUrl.size() <= 2048 && d.photoUrl.matches('https://.*'))) &&
+    (!('songUrl' in d) || (d.songUrl is string && d.songUrl.size() <= 2048 && d.songUrl.matches('https://.*')));
+  }
+  match /greetings/{cardId} {
+   allow get: if owner() || resource.data.published == true;
+   allow list: if owner();
+   allow create, update: if owner() && cardId.matches('[a-f0-9-]{36}') && validCard(request.resource.data);
+   allow delete: if owner();
+  }
+ }
+}

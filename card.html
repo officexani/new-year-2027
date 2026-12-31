@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A New Year letter · 2027</title>
+<style>
+@font-face{font-family:AniBold;src:url(ani-bold.ttf)}
+@font-face{font-family:Ani;src:url(ani.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse,#fffef8,#f6efdd);color:#153f34;display:grid;place-items:center;min-height:100svh;text-align:center;font:16px system-ui;overflow-x:hidden}
+canvas{position:fixed;inset:0;pointer-events:none}
+main{position:relative;padding:32px 0;perspective:1300px}
+header{font: bold 32px Georgia;letter-spacing:6px;display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:48px}
+header:before,header:after{content:"✦";font:19px Georgia;color:#bc8838;width:95px;background:linear-gradient(#cfa762,#cfa762) left center/70% 1px no-repeat;text-align:right}
+header:after{transform:scaleX(-1)}
+#stage{width:min(86vw,560px,78svh);min-width:min(86vw,340px);aspect-ratio:1.57;position:relative;container-type:inline-size;perspective:1300px;touch-action:none;cursor:grab}
+#mail,#lid,#pocket,#letter,#cover,.face,.back{position:absolute;inset:0;border-radius:5px}
+#mail,#lid,#letter,#cover{transform-style:preserve-3d}
+#mail{background:#093529;box-shadow:0 3px #082e24,0 24px 36px -12px #38291066;transition:transform .45s,opacity .45s}
+#mail:before{content:"";position:absolute;inset:0;transform:rotateY(180deg) translateZ(2px);background:linear-gradient(135deg,#28664e,#093e30);backface-visibility:hidden;border-radius:5px}
+#pocket{transform:translateZ(3px);background:linear-gradient(110deg,#185a46,#0d4435);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%)}
+#pocket:before,.face,.back{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#28745a,#104b3b 65%,#073a2e);clip-path:polygon(0 100%,50% 37%,100% 100%)}
+#lid{transform-origin:top;transform:translateZ(5px);filter:drop-shadow(0 5px 5px #001e18aa);transition:transform .7s}
+.face,.back{clip-path:polygon(0 0,100% 0,52% 52%,50% 53%,48% 52%);background:linear-gradient(165deg,#30785d,#10513d 46%,#093528)}
+.face:after,#pocket:after,.back:after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.26' d='M0 0h180v180H0z'/%3E%3C/svg%3E") repeat;background-size:160px}
+#seal{position:absolute;top:51%;left:50%;transform:translate(-50%,-50%) rotate(-9deg);width:16%;aspect-ratio:1;border-radius:49% 45% 51% 46%;background:linear-gradient(135deg,#ff8770,#b82b21 35%,#790f10 75%,#e74c34);box-shadow:inset 2px 2px 4px #ffa27b,0 3px #6f1812,0 6px 8px #001a17aa;display:grid;place-items:center}
+#seal span{border-radius:50%;width:79%;aspect-ratio:1;display:grid;place-items:center;background:linear-gradient(145deg,#951315,#d53925);box-shadow:inset 2px 3px 4px #660908,0 2px 2px #ff8663;color:#ffdb87;font:9cqw Georgia;text-shadow:0 2px 2px #68190f}
+.gold{color:#ffe2a0;text-shadow:0 2px 2px #03291f}
+h1{font:normal 7.5cqw Georgia;margin:5cqw 0 0;letter-spacing:-.25cqw}
+#name{position:absolute;top:68%;width:100%;font:italic 10cqw Georgia}
+#name:before,#name:after{content:"✦";font:3cqw Georgia;vertical-align:middle;margin:0 4cqw}
+#letter{inset:3%;background:#fff9e9;transform:translateZ(1px);transition:transform .8s,box-shadow .6s;visibility:hidden}
+#cover{transform-origin:top;transition:transform .85s}
+.front,.inside{position:absolute;inset:0;backface-visibility:hidden;background:#fffaeb;border:1.6cqw solid #fff9ec;outline:3px double #c49b51;outline-offset:-2.6cqw;display:grid;place-content:center}
+.front{font:italic 8cqw Georgia}
+.front b{color:#ae7929;font:normal 12cqw Georgia}
+.inside{transform:rotateX(180deg);outline:none;font:7cqw Ani}
+#note{position:absolute;inset:0;display:grid;align-content:center;padding:2cqw 6cqw;font:6cqw/1.14 Ani;overflow-wrap:anywhere}
+.open #lid{transform:translateZ(5px) rotateX(180deg)}
+.open #seal,.open h1{opacity:0}
+.open #letter{visibility:visible}
+
+#stage{user-select:none}
+#stage:active{cursor:grabbing}
+.open #stage{cursor:pointer}
+#seal,h1{transition:opacity .24s,scale .26s}
+.open #seal{scale:.95}
+#lid{transition:transform .82s cubic-bezier(.35,.02,.18,1)}
+#letter{pointer-events:none;transition:box-shadow .45s}
+.open:not(.out) #letter{visibility:hidden}
+.out #letter{transform:translateZ(18px);box-shadow:0 18px 34px -6px #432b1640}
+.out #mail{visibility:hidden}
+#cover{transition:transform 1.08s cubic-bezier(.38,.03,.14,1)}
+#note:before{content:'';position:absolute;inset:0;background:linear-gradient(#583b22aa,transparent);opacity:0;pointer-events:none}
+.read #note:before{animation:shade 1s both}
+@keyframes shade{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.open) #stage{animation:float 5s ease-in-out infinite}
+ body.busy #stage,#stage:active{animation-play-state:paused!important}
+ @keyframes float{50%{translate:0 -5px}}
+ #stage:hover #seal{filter:brightness(1.12)}
+}
+.busy header,.busy footer{opacity:0;pointer-events:none}
+header,footer{transition:opacity .24s}
+body{overflow-x:clip}
+@media(max-height:530px){body{overflow:auto}}
+@media(prefers-reduced-motion:reduce){*,:before{animation:none!important}}
+.read #cover{transform:rotateX(180deg)}
+.read #letter{transform:translateY(50%) translateZ(10px)}
+.read header{visibility:hidden}
+.read #stage{width:min(91vw,510px,53svh);min-width:0}
+.read main{padding:0}
+.read footer{transform:translateY(calc( min(91vw,510px,53svh) * .30))}
+.read header{margin-bottom:0;height:0}
+.read main{transform:translateY(5vh)}
+footer{margin-top:44px}
+button{border:0;cursor:pointer;background:#174e3c;color:white;border-radius:17px;padding:17px 32px;font:650 16px system-ui;box-shadow:0 4px #0a3326,0 10px 18px #163e3326}
+button:hover{background:#22634e}
+button:active{transform:translateY(3px)}
+small{min-height:20px;display:block;color:#536e62;margin-top:23px;font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<canvas></canvas><main><header>2027</header>
+<div id="stage"><div id="mail"><div id="pocket"><div id="name" class="gold"></div></div>
+<div id="lid"><div class="face"><h1 class="gold">✦ 2027 ✦</h1></div><div id="seal"><span>✦</span></div></div></div>
+<div id="letter"><div id="note"></div><div id="cover"><div class="inside"></div><div class="front"></div></div></div></div>
+<footer hidden><small aria-live="polite"></small></footer></main>
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage'),mail=$('#mail'),hint=$('small')
+const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1))
+const first=(key,fallback)=>params.get(key)?.trim().split(/\s+/)[0]||fallback
+const data=/*payload*/{},who=data.name||first('to','Friend'),host=data.host||first('from','Aniruddha')
+if(!data.message&&params.get('note'))data.message=params.get('note').slice(0,180)
+$('#name').textContent=who
+$('#name').style.fontSize=Math.min(10,110/who.length)+'cqw'
+$('.inside').textContent='To '+who
+$('#note').innerText=(data.message||'I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.')+'\n\nFrom '+host
+/*GESTURES*/
+</script>
+
+<!--extras-->
+<style>
+.inside{background:linear-gradient(#fff9ea 92%,#f2e6ce);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4%;overflow-wrap:anywhere}
+.inside:before{content:'Happy New Year';color:#b3853d;font:6cqw Georgia;margin-bottom:3cqw}
+#sound{position:fixed;top:16px;right:16px;background:#fffcf3;color:#174e3c;border:1px solid #ded6bc;box-shadow:none;font:14px system-ui;padding:9px 14px}
+.read main{transform:translateY(-1vh)}
+.read footer{margin-top:22px}
+#note{white-space:pre-line}
+</style>
+
+<script>
+/*AUDIO*/
+/*SCENE*/
+function fit(){
+ let n=$('#note'),v=6
+ n.style.fontSize=v+'cqw'
+ while((n.scrollHeight>n.clientHeight+1||n.scrollWidth>n.clientWidth+1)&&v>2)n.style.fontSize=(v-=.15)+'cqw'
+}
+document.fonts.ready.then(fit);addEventListener('resize',()=>{paint();fit()});paint()
+</script><style>
+.front.picture{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqw;font-size:5cqw;background:#fff9ea}
+.picture img{width:91%;height:89%;object-fit:contain}
+</style>
+<script>
+data.photo ||= /*FLOWER_ART*/; if(data.photo){
+ let face=$('.front'),im=new Image();im.src=data.photo;im.alt='New Year photo'
+ face.classList.add('picture');face.replaceChildren(im)
+}
+</script>
+<style>/*NIGHT*/</style></html>
+

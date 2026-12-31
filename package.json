@@ -1,0 +1,20 @@
+{
+  "name": "greetings-card-project",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node render.cjs",
+    "standalone": "node standalone.cjs",
+    "test": "node test.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
+    "qrcode": "^1.5.4",
+    "three": "^0.188.0"
+  },
+  "private": true
+}
