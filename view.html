@@ -10,5 +10,6 @@ try{
  const res=await fetch('index.html',{cache:'no-cache'});if(!res.ok)throw Error('Could not load the greeting.')
  const html=(await res.text()).replace('/*payload*/{}',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
  document.open();document.write(html);document.close()
+ const script=document.createElement('script');script.src='reply.js?v=3';document.body.append(script)
 }catch(e){msg.textContent=e.code==='permission-denied'?'This greeting is unavailable.':e.message}
 </script></html>

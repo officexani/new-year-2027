@@ -36,6 +36,7 @@ async function make(){
  const url=await window.cloudCards.publish(d,sender(d))
  d.liveUrl=url;saveDraft()
  $('#list').children[i].querySelector('.linkbox').textContent=url
+ $('#list').children[i].querySelector('.resync').hidden=false
  tag(d,url)
  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener'
  a.textContent=first(d.name)+' ↗';$('#links').append(a)

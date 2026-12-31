@@ -31,6 +31,11 @@ V8: If autoplay audio is blocked, a small pulsing dot appears over the playing v
 
 ## Sign in and save
 
-Google identifies each host. Cloudflare Durable Objects store their separate drafts. Each uploaded photo or song is saved in private Cloudflare Durable Object storage. The project stores file IDs. Shared cards have separate public copies. Only published cards are available through the public greeting endpoint. Choose a device file or a direct HTTPS file link allowing cross-origin downloads. Preview stays private. Share card or Copy link creates a snapshot with media on Cloudflare. Anyone with the link can access it. After sharing, uploading or clearing media automatically updates the same QR and link. Share again to change the message or disable the link to stop access. Creating QR tags shares all listed cards. Keep combined media below 11 MB per card.
+Google identifies each host. Cloudflare Durable Objects store their separate drafts. Each uploaded photo or song is saved in private Cloudflare Durable Object storage. The project stores file IDs. Shared cards have separate public copies. Only published cards are available through the public greeting endpoint. Choose a device file or a direct HTTPS file link allowing cross-origin downloads. Preview stays private. Share card or Copy link creates a snapshot with media on Cloudflare. Anyone with the link can access it. After sharing, uploading or clearing media automatically updates the same QR and link. Edits to names and the individual wish also update the live card. Use Update existing link to sync older cards. Disable the link to stop access. Creating QR tags shares all listed cards. Keep combined media below 11 MB per card.
 
 Run npm ci, node test.mjs, node prepare-cloud.cjs and npx wrangler deploy. Use your own Google web client ID in worker.mjs for a new deployment and register the Worker origin. No client secret is required. Old Firebase files are unused.
+
+
+## Replies and video
+
+After unfolding a live card, guests can reply to the host or create a video status. Replies use the guest identity associated with the link. Anyone with that link can reply. The host can read the latest 500 replies in Setup. The reply is included in the locally recorded replay as a caption unless edited or cleared. Sharing or downloading the video is optional. Recording requires WebGL and browser support for canvas capture and MediaRecorder.

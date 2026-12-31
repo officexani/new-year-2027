@@ -32,7 +32,7 @@ async function storeMedia(d){
   }
   if(!d[k]||d[k+'Ref'])continue
   const id=crypto.randomUUID(),value=d[k]
-  note(d,'Uploading '+k+' to Cloudflare…')
+  note(d,'Uploading '+k+' to Cloudflareâ€¦')
   await request('putMedia',{id,value})
   if(d[k]===value)d[k+'Ref']=id
  }
@@ -40,7 +40,7 @@ async function storeMedia(d){
 async function persist(){
  if(!api.authorized||busy||!dirty)return
  if($('input:disabled')){timer=setTimeout(persist,1000);return}
- busy=true;save.disabled=true;report('Saving…')
+ busy=true;save.disabled=true;report('Savingâ€¦')
  const before=sequence
  try{
  for(const d of cards)await storeMedia(d)
@@ -56,10 +56,9 @@ async function persist(){
   if(!fields){if(d.photoRef||d.songRef)note(d,d.liveUrl?'Saved on Cloudflare. Your link stays the same.':'Saved privately on Cloudflare.');continue}
   if(!d.liveUrl){liveUpdates.delete(d);continue}
   if(before!==sequence)break
-  const card={name:'',host:'',message:''}
-  for(const k of fields)card[k]=d[k]
-  await request('updateMedia',{id:d.id,fields:[...fields],card})
-  if(liveUpdates.get(d)===fields){liveUpdates.delete(d);note(d,'Updated · The same QR and link now show your new media.')}
+  if(!first(d.name)||!sender(d)||!d.message.trim())throw Error('Complete both names and the greeting before updating.')
+  await api.publish(d,sender(d))
+  if(liveUpdates.get(d)===fields){liveUpdates.delete(d);note(d,'Updated Â· The same QR and link now show your changes.')}
  }
  if(before===sequence){dirty=false;report('Saved on Cloudflare.')}
  else timer=setTimeout(persist,500)
@@ -67,10 +66,35 @@ async function persist(){
  finally{busy=false;save.disabled=false}
 }
 const api=window.cloudCards={authorized:false,hydrate,
+ textChanged(d){
+  if(d.liveUrl){liveUpdates.set(d,new Set(['text']));note(d,'Updating this linkâ€¦')}
+ },
+ async inbox(){
+  const panel=$('#inbox')
+  try{
+   const {rows}=await request('inbox')
+   $('#replyTab').textContent='Replies'+(rows.length?' ('+rows.length+')':'')
+   panel.textContent=rows.length?'':'No replies yet.'
+   const groups=new Map()
+   for(const row of rows){
+    if(!groups.has(row.card)){
+     const box=document.createElement('article'),heading=document.createElement('h3')
+     const original=cards.find(c=>c.id===row.card),guest=original?.name
+     heading.textContent=guest&&first(guest)===row.name?guest:row.name
+     if(original)heading.textContent+=' → '+sender(original)
+     box.append(heading);panel.append(box);groups.set(row.card,box)
+    }
+    const stamp=document.createElement('small'),msg=document.createElement('p')
+    stamp.textContent=new Date(row.stamp).toLocaleString()
+    msg.textContent=row.message;msg.style.whiteSpace='pre-wrap';msg.style.overflowWrap='anywhere'
+    groups.get(row.card).append(stamp,msg)
+   }
+  }catch(e){panel.textContent=e.message}
+ },
  mediaChanged(d,k){
   delete d[k+'Ref']
   if(d.liveUrl)liveUpdates.set(d,new Set([...(liveUpdates.get(d)||[]),k]))
-  note(d,d.liveUrl?'Updating this link…':'Saving privately…')
+  note(d,d.liveUrl?'Updating this linkâ€¦':'Saving privatelyâ€¦')
  },
  changed(){if(!api.authorized)return;dirty=true;sequence++;report('Unsaved changes');clearTimeout(timer);timer=setTimeout(persist,1400)},
  async publish(d,host){
@@ -87,19 +111,20 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 logout.onclick=()=>{google.accounts.id.disableAutoSelect();location.reload()}
 async function signedIn(r){
  if(api.authorized)return
- token=r.credential;report('Opening your saved cards…')
+ token=r.credential;report('Opening your saved cardsâ€¦')
  try{
  const data=await request('load')
  revision=data.revision
  const project=data.project
  if(project){
  cards=[];$('#list').replaceChildren()
- $('#host').value=project.host;noteDefault.value=project.defaultNote;$('#base').value=project.base
+ $('#host').value=project.host;noteDefault.value=project.defaultNote;previousDefault=defaults();$('#base').value=project.base
  known=refs(project.cards);project.cards.forEach(add);clearTags()
  }
  api.authorized=true;login.hidden=true;logout.hidden=save.hidden=false
  $('#connectionLabel').textContent='Google connected'
- openStudio();refreshCardLinks()
+ openStudio();refreshCardLinks();api.inbox()
+ $('#checkReplies').onclick=()=>api.inbox()
  report(project?'Your saved cards are ready.':'Changes save automatically to Cloudflare.')
  }catch(e){report(e.message)}
 }

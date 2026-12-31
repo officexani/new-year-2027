@@ -13,6 +13,15 @@ export default {
    const id=url.searchParams.get('id')
    return validId(id)?room('card:'+id).fetch('https://room/read'):error('Invalid card')
   }
+  if(path==='/reply'){
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||Number(req.headers.get('Content-Length'))>4096)return error('Invalid request',403)
+   const data=await req.json().catch(()=>null)
+   if(!validId(data?.id)||typeof data.message!=='string'||!data.message.trim()||data.message.length>360)return error('Enter a reply of up to 360 characters.')
+   const lookup=await room('card:'+data.id).fetch('https://room/identify',{method:'POST',body:JSON.stringify({action:'identify'})})
+   if(!lookup.ok)return lookup
+   const {owner,name}=await lookup.json()
+   return room('draft:'+owner).fetch('https://room/inbox',{method:'POST',body:JSON.stringify({owner,action:'receive',id:data.id,name,message:data.message.trim()})})
+  }
   if(path!=='/manage')return env.ASSETS.fetch(req)
   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return error('Invalid request',403)
   let owner
@@ -31,7 +40,7 @@ export default {
    return room('media:'+owner+':'+d.id).fetch('https://room/write',{method:'POST',body:JSON.stringify(body)})
   }
   const card=['publish','unpublish','updateMedia'].includes(d?.action)
-  if(card?!validId(d.id):!['load','save'].includes(d?.action))return error('Unknown request')
+  if(card?!validId(d.id):!['load','save','inbox'].includes(d?.action))return error('Unknown request')
   if(d.action==='save'&&(!Array.isArray(d.project?.cards)||!d.project.cards.every(c=>validId(c.id)&&typeof c.name==='string'&&typeof c.message==='string')))return error('Invalid draft')
   if(d.action==='publish'||d.action==='updateMedia'){
    const v=d.card
@@ -52,7 +61,20 @@ export class Room{
   const meta=row?JSON.parse(row.part):{}
   if(!d&&meta.snapshot)return new Response(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join(''),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
   if(!d)return meta.card?reply(meta.card):error('This greeting is no longer available.',404)
+  if(d.action==='identify'){
+   if(!meta.owner||!meta.snapshot&&!meta.card)return error('This card is unavailable.',404)
+   const name=meta.name||meta.card?.name||JSON.parse(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join('')).name
+   return reply({owner:meta.owner,name})
+  }
   if(meta.owner&&meta.owner!==d.owner)return error('This card belongs to a different account.',403)
+  if(['receive','inbox'].includes(d.action)){
+   this.sql.exec('CREATE TABLE IF NOT EXISTS replies (n INTEGER PRIMARY KEY, card TEXT, name TEXT, message TEXT, stamp INTEGER)')
+   if(d.action==='inbox')return reply({rows:this.sql.exec('SELECT card,name,message,stamp FROM replies ORDER BY n DESC LIMIT 500').toArray()})
+   const now=Date.now()
+   if(this.sql.exec('SELECT 1 FROM replies WHERE card=? AND stamp>? LIMIT 1',d.id,now-15000).toArray().length)return error('Wait 15 seconds before replying again.',429)
+   this.sql.exec('INSERT INTO replies(card,name,message,stamp) VALUES(?,?,?,?)',d.id,d.name,d.message,now)
+   return reply({ok:true})
+  }
   if(d.action==='updateMedia'){
    if(!meta.card&&!meta.snapshot)return error('Link is disabled.',409)
    const old=meta.card||JSON.parse(this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join(''))
@@ -69,7 +91,7 @@ export class Room{
   }
   if(d.action==='save'&&d.revision!==(meta.revision||0))return error('Another device saved changes. Save a local copy before reloading.',409)
   const raw=d.action==='save'?JSON.stringify(d.project):d.action==='publish'?JSON.stringify(d.card):''
-  const next={owner:d.owner,revision:(meta.revision||0)+1,snapshot:d.action==='publish'}
+  const next={owner:d.owner,revision:(meta.revision||0)+1,name:d.card?.name,snapshot:d.action==='publish'}
   this.store.transactionSync(()=>{
    this.sql.exec('DELETE FROM chunks')
    this.sql.exec('INSERT INTO chunks VALUES(0,?)',JSON.stringify(next))
