@@ -62,6 +62,8 @@ export default {
    if(['howrah','city','aurora','beacon','sail'].includes(v.theme))d.card.theme=v.theme
    if(v.slides?.length)d.card.slides=v.slides
   }
+  delete d.importBatch
+  if(canName&&d.action==='load'&&env.PRIVATE_DRAFT_BATCH)d.importBatch=JSON.parse(env.PRIVATE_DRAFT_BATCH)
   const saved=await room(card?'card:'+d.id:'draft:'+owner).fetch('https://room/write',{method:'POST',body:JSON.stringify({...d,owner})})
   if(!saved.ok||d.action!=='publish'||!canName||!d.named)return saved
   const link=await directory({action:'claim',id:d.id,slug:slugFor(d.card.name)})
@@ -117,11 +119,20 @@ export class Room{
   }
   if(d.action==='load'){
    const raw=this.sql.exec('SELECT part FROM chunks WHERE n>0 ORDER BY n').toArray().map(r=>r.part).join('')
-   return reply({project:raw?JSON.parse(raw):null,revision:meta.revision||0})
+   const project=raw?JSON.parse(raw):{host:'Aniruddha',cards:[],base:'https://officexani-new-year-2027.officexani.workers.dev/'}
+   if(!d.importBatch||meta.batch===d.importBatch[0]?.id)return reply({project:raw?project:null,revision:meta.revision||0})
+   const names=new Set(project.cards.map(c=>c.name.trim().toLowerCase()))
+   for(const card of d.importBatch){
+    const key=card.name.trim().toLowerCase()
+    if(names.has(key))continue
+    project.cards.push(card);names.add(key)
+   }
+   d.action='save';d.project=project;d.revision=meta.revision||0
+
   }
   if(d.action==='save'&&d.revision!==(meta.revision||0))return error('Another device saved changes. Save a local copy before reloading.',409)
   const raw=d.action==='save'?JSON.stringify(d.project):d.action==='publish'?JSON.stringify(d.card):''
-  const next={owner:d.owner,revision:(meta.revision||0)+1,name:d.card?.name,snapshot:d.action==='publish'}
+  const next={batch:d.importBatch?.[0]?.id||meta.batch,owner:d.owner,revision:(meta.revision||0)+1,name:d.card?.name,snapshot:d.action==='publish'}
   this.store.transactionSync(()=>{
    this.sql.exec('DELETE FROM chunks')
    this.sql.exec('INSERT INTO chunks VALUES(0,?)',JSON.stringify(next))
@@ -131,7 +142,7 @@ export class Room{
     this.sql.exec('INSERT INTO chunks VALUES(?,?)',n,raw.slice(i,end));i=end
    }
   })
-  return reply({revision:next.revision})
+  return reply({revision:next.revision,...(d.importBatch?{project:d.project}:{})})
  }
 }
 

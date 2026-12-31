@@ -35,3 +35,15 @@ assert.equal((await directory('resolve','riya-2')).id,'two')
 assert.equal((await directory('resolve','riya')).id,'one')
 assert.ok((await directory('resolve','unknown')).error)
 console.log('Named link tests passed')
+
+db.exec('DELETE FROM chunks')
+await send({action:'save',revision:0,project})
+const demoBatch=[{id:'one',name:'Ana',message:'Skip'},{id:'two',name:'Sample Guest',message:'Welcome',theme:'city'}]
+const imported=await (await send({action:'load',importBatch:demoBatch})).json()
+assert.equal(imported.project.cards.length,2)
+assert.equal(imported.project.cards[0].photo,project.cards[0].photo)
+assert.equal(imported.project.cards[1].theme,'city')
+await send({action:'save',revision:imported.revision,project})
+assert.equal((await (await send({action:'load',importBatch:demoBatch})).json()).project.cards.length,1)
+console.log('Private draft merge passed')
+
