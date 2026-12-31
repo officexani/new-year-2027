@@ -1,6 +1,6 @@
 # New Year 2027 · Kolkata
 
-[Open a sample card](https://officexani.github.io/new-year-2027/#to=Friend) · [Open Card Studio](https://officexani.github.io/new-year-2027/studio.html)
+[Open a sample card](https://officexani.github.io/new-year-2027/#to=Friend) · [Open Card Studio](https://officexani-new-year-2027.officexani.workers.dev/setup.html)
 
 The greeting opens automatically. Tap to advance sooner or drag the envelope to rotate it. The greeting begins with an envelope against black. A brief fade through black reveals the Howrah Bridge and river scene as the card emerges; the bridge is fixed while reading. Tap the sky for fireworks. Swipe down on the open card to replay. Press M or double-tap the lower background to mute or resume audio. Tap once to enable sound and optional device tilt. Individual fireworks have timed explosion sounds, with continuous river and night ambience.
 
@@ -28,6 +28,9 @@ V7: the intro autoplays immediately, with sound when browser settings permit and
 
 V8: If autoplay audio is blocked, a small pulsing dot appears over the playing video. Tap the dot (or anywhere on the video) to enable sound. It disappears when unmuted, without text or controls. The default card cover uses the supplied full-resolution rose image; custom recipient photos remain supported.
 
-## V9 sender settings and live sends
-The video now waits on black for a text-free pulsing dot positioned exactly like the envelope guide; the deliberate tap starts the original sound, then the existing seven-second crossfade. Open studio.html via a static HTTP server for local sender settings, default message, separately editable recipient and sender, drafts, preview, QR export and individual controls. Local media stay local until exported.
-For live editable sends, create a Firebase web app in your own project, enable Google Authentication, add the published host (officexani.github.io) to authorized domains and create a Firestore database. See https://firebase.google.com/docs/auth/web/google-signin and https://firebase.google.com/docs/web/setup. Set the public web app config in cloud-config.js; never include a service account or OAuth secret. Sign in to studio.html, copy your UID from the settings area and substitute it for SET_OWNER_GOOGLE_UID in firestore.rules; deploy the rules using Firebase CLI or the console. Only the verified owner can list/write cards; any person with a published card ID can get that card, so treat links as shareable and never include private information. The rules deny all other paths. Deploy the website to the intended HTTPS host. Publish each card explicitly, copy its stable live link, and update the same record or unpublish it. Recipients need no Google login. Live cards use default media or HTTPS URLs; uploaded custom files are still supported by the offline/static export workflow. A live Firebase project and credentials have not been configured or tested yet.
+
+## Sign in and save
+
+Google identifies each host. Cloudflare Durable Objects store their separate drafts. Imported photos and songs count toward a 32 MB total serialized project limit. Only published cards are available through the public greeting endpoint. Use HTTPS media links for live cards. Website ZIP exports with local media need separate hosting.
+
+Run npm ci, node test.mjs, node prepare-cloud.cjs and npx wrangler deploy. Use your own Google web client ID in worker.mjs for a new deployment and register the Worker origin. No client secret is required. Old Firebase files are unused.

@@ -1,0 +1,18 @@
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import {Room} from './worker.mjs'
+const db=new DatabaseSync(':memory:')
+const storage={transactionSync:f=>f(),sql:{exec(q,...args){const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}}}
+const room=new Room({storage})
+const send=async d=>room.fetch(new Request('https://room/write',{method:'POST',body:JSON.stringify({owner:'a',...d})}))
+const project={cards:[{name:'Ana',photo:'a'.repeat(810000)}]}
+assert.equal((await send({action:'save',project,revision:0})).status,200)
+assert.deepEqual((await (await send({action:'load'})).json()).project,project)
+assert.equal((await send({action:'load',owner:'b'})).status,403)
+assert.equal((await send({action:'save',project,revision:0})).status,409)
+const card={name:'Ben'}
+await send({action:'publish',card})
+assert.deepEqual(await (await room.fetch(new Request('https://room/read'))).json(),card)
+await send({action:'unpublish'})
+assert.equal((await room.fetch(new Request('https://room/read'))).status,404)
+console.log('Storage test passed')

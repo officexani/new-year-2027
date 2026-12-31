@@ -1,46 +1,62 @@
-(async()=>{
-const by=id=>document.getElementById(id)
-const login=by('login'),logout=by('logout'),status=by('cloudStatus'),reload=by('reloadCloud'),label=by('connectionLabel'),uid=by('cloudUid')
-const api=window.cloudCards={authorized:false}
-function report(s){status.textContent=s}
-const config=window.NEW_YEAR_FIREBASE
-if(!config?.projectId||!config.apiKey||!config.authDomain){
- report('Google login and editable live links need your Firebase project connection. Local drafts, card previews, QR tags and exports work now.')
-}else if(!/^https?:$/.test(location.protocol)){
- report('Open studio.html through HTTPS (or a local HTTP development server) to sign in.')
-}else{
- try{
-  const version='https://www.gstatic.com/firebasejs/13.5.1/'
-  const [app,authApi,dbApi]=await Promise.all(['app','auth','firestore'].map(n=>import(version+'firebase-'+n+'.js')))
-  const auth=authApi.getAuth(app.initializeApp(config)),db=dbApi.getFirestore(auth.app)
-  const ref=id=>dbApi.doc(db,'greetings',id)
-  login.disabled=false
-  const fail=e=>report(e.code==='permission-denied'?'Access denied. Add your verified Google UID to the deployed owner rules.':e.message)
-  const dataFor=(d,host)=>{const v={name:d.name.trim().split(/\s+/)[0],host,message:d.message.trim(),published:true}
-   for(const k of ['photoUrl','songUrl'])if(d[k]){const u=new URL(d[k]);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use HTTPS media URLs.');v[k]=u.href}
-   return v}
-  authApi.onAuthStateChanged(auth,async user=>{
-   api.authorized=false;reload.disabled=true;window.refreshCardLinks()
-   login.hidden=!!user;logout.hidden=!user;uid.hidden=!user;label.textContent=user?'Google signed in':'Local mode'
-   if(!user){report('Sign in to load or edit sent cards.');return}
-   uid.textContent='Signed in: '+(user.email||'Google account')+' | UID: '+user.uid
-   try{await dbApi.getDocs(dbApi.query(dbApi.collection(db,'greetings'),dbApi.limit(1)));api.authorized=true;reload.disabled=false;label.textContent='Owner connected';report('Connected. Publish a card once, then edit it using the same link.');window.refreshCardLinks()}
-   catch(e){fail(e)}
-  })
-  login.onclick=async()=>{try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider())}catch(e){fail(e)}}
-  logout.onclick=()=>authApi.signOut(auth).catch(fail)
-  api.publish=async(d,host,base)=>{
-   if(!api.authorized)throw Error('Sign in as the authorized owner first.')
-   const u=new URL(base);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Enter the published HTTPS folder address.')
-   const root=u.href.replace(/\/?$/,'/'),url=new URL('view.html?id='+encodeURIComponent(d.id),root).href
-   await dbApi.setDoc(ref(d.id),dataFor(d,host));return url
-  }
-  api.unpublish=async id=>{if(!api.authorized)throw Error('Sign in first.');await dbApi.updateDoc(ref(id),{published:false})}
-  reload.onclick=async()=>{try{const snap=await dbApi.getDocs(dbApi.collection(db,'greetings'))
-   const root=by('base').value.replace(/\/?$/,'/')
-   window.loadCloudRecords(snap.docs.map(x=>{const d=x.data();return {id:x.id,name:d.name,sender:d.host,message:d.message,photoUrl:d.photoUrl||'',songUrl:d.songUrl||'',liveUrl:d.published?new URL('view.html?id='+x.id,root).href:''}}));report('Loaded '+snap.size+' sent cards.')
-  }catch(e){fail(e)}}
- }catch(e){report('Google connection unavailable: '+e.message)}
+(()=>{
+const status=$('#cloudStatus'),save=$('#saveCloud'),logout=$('#logout'),login=$('#login')
+let token='',revision=0,dirty=false,busy=false,timer,sequence=0
+function report(text){status.textContent=text}
+async function request(action,fields={}){
+ const res=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
+ const data=await res.json()
+ if(!res.ok)throw Error(data.error||'Could not save your changes.')
+ return data
 }
-
-})().catch(e=>{document.getElementById("cloudStatus").textContent=e.message})
+async function persist(){
+ if(!api.authorized||busy||!dirty)return
+ if($('input:disabled')){timer=setTimeout(persist,1000);return}
+ busy=true;save.disabled=true;report('Saving…')
+ const before=sequence
+ try{
+ const result=await request('save',{revision,project:{host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards}})
+ revision=result.revision
+ if(before===sequence){dirty=false;report('Saved privately on Cloudflare.')}
+ else timer=setTimeout(persist,500)
+ }catch(e){report(e.message+' You can save a local copy under Guests.')}
+ finally{busy=false;save.disabled=false}
+}
+const api=window.cloudCards={authorized:false,
+ changed(){if(!api.authorized)return;dirty=true;sequence++;report('Unsaved changes');clearTimeout(timer);timer=setTimeout(persist,1400)},
+ async publish(d,host){
+ const card={name:first(d.name),host,message:d.message,photoUrl:d.photoUrl,songUrl:d.songUrl}
+ await request('publish',{id:d.id,card})
+ return location.origin+'/view.html?id='+d.id
+ },
+ unpublish:id=>request('unpublish',{id})
+}
+save.onclick=()=>{api.changed();persist()}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+logout.onclick=()=>{google.accounts.id.disableAutoSelect();location.reload()}
+async function signedIn(r){
+ if(api.authorized)return
+ token=r.credential;report('Opening your saved cards…')
+ try{
+ const data=await request('load')
+ revision=data.revision
+ const project=data.project
+ if(project){
+ cards=[];$('#list').replaceChildren()
+ $('#host').value=project.host;noteDefault.value=project.defaultNote;$('#base').value=project.base
+ project.cards.forEach(add);clearTags()
+ }
+ api.authorized=true;login.hidden=true;logout.hidden=save.hidden=false
+ $('#connectionLabel').textContent='Google connected'
+ openStudio();refreshCardLinks()
+ report(project?'Your saved cards are ready.':'Changes save automatically to Cloudflare.')
+ }catch(e){report(e.message)}
+}
+async function init(){
+ const {client}=await (await fetch('/client')).json()
+ await new Promise((ok,no)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.onload=ok;script.onerror=no;document.head.append(script)})
+ login.replaceChildren()
+ google.accounts.id.initialize({client_id:client,callback:signedIn})
+ google.accounts.id.renderButton(login,{theme:'outline',shape:'pill',size:'large',text:'signin_with'})
+}
+init().catch(()=>{login.textContent='Google sign-in unavailable. Allow accounts.google.com and reload.'})
+})()

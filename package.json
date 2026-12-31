@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "esbuild": "^0.28.2",
+    "jose": "^6.3.1",
     "jszip": "^3.10.2",
     "qrcode": "^1.5.4",
     "three": "^0.188.0"

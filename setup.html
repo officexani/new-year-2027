@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>New Year · Card studio</title>
+<script>if(location.hostname==='officexani.github.io')location.replace('https://officexani-new-year-2027.officexani.workers.dev/'+location.pathname.split('/').pop()+location.search+location.hash)</script><link rel=icon href="data:,"><title>New Year · Card studio</title>
 <style>
 *{box-sizing:border-box}body{margin:30px auto;padding:0 16px;max-width:960px;background:#f7f2e6;color:#154435;font:16px/1.5 system-ui}h1,h2{font-family:Georgia}section,article{background:#fffdf7;border:1px solid #dad4bf;border-radius:20px;padding:18px;margin:14px 0}
 input,textarea,button{font:inherit;color:inherit;border-radius:11px;padding:10px;border:1px solid #cdcbb9;width:100%;display:block;margin:5px 0 12px}button{background:#174e3c;color:white;font-weight:bold;width:auto;display:inline-block;cursor:pointer;margin-right:6px;padding:11px 17px}
@@ -22,7 +22,7 @@ h1,h2{letter-spacing:-1.2px;line-height:1.1}h1{font-size:clamp(31px,7vw,40px);ma
 .eyebrow{font:bold 11px system-ui;letter-spacing:2.4px;color:#9d432c}
 #front p{font-size:15px;color:#52695e;margin:12px auto 18px;max-width:290px}
 button,button:last-child{border:0;background:#e9efdf;color:#174e3c;border-radius:14px;box-shadow:0 3px #cdd9c1;font-size:15px}
-button.primary,#login,#importNames,#tags,article .actions button:first-child{background:#155441;color:white;box-shadow:0 4px #09392d}
+button.primary,#importNames,#tags,article .actions button:first-child{background:#155441;color:white;box-shadow:0 4px #09392d}
 button:active{transform:translateY(2px);box-shadow:none}
 #front button{width:100%;margin:6px 0 12px}
 a{color:#215844;font-weight:600;font-size:14px}
@@ -54,14 +54,13 @@ article h3{font:bold 24px Georgia}
 <circle cx="150" cy="118" r="19" fill="#932b22"/><circle cx="150" cy="116" r="16" fill="#cc4931" stroke="#f4784a" stroke-width="2"/><use href="#spark" x="150" y="116"/></g></svg>
 <div class=eyebrow>KOLKATA　✦　2027</div><h1>New Year Studio</h1>
 <p>Write a wish, tuck in a photo and print a personal QR tag for each guest.</p>
-<div id=account><button id=login disabled><span class=gmark>G</span> Sign in with Google</button>
-<button id=logout hidden>Sign out</button><button id=reloadCloud disabled>Load sent cards</button>
-<div id=cloudStatus role=status class=cloud-status></div><div id=cloudUid hidden class=small-note></div></div>
-<label style="display:block;text-align:left;font-size:14px">Your first name<input id=profile autocomplete=given-name maxlength=36 required></label><button id=enter class=primary>Open on this device →</button><small>Text drafts stay in this browser.</small>
+<div id=account><div id=login style="display:flex;justify-content:center;margin:15px 0">Loading Google sign-in…</div>
+<div id=cloudStatus role=status class=cloud-status>Sign in to save and reopen your cards on any device.</div>
+<div id=cloudUid class=small-note></div><button id=saveCloud hidden class=primary>Save project online</button><button id=logout hidden>Sign out</button></div>
 <a href="index.html#to=Friend" target="_blank" rel=noopener>Preview a greeting ↗</a></section>
 <main hidden>
-<div class=settingsbar><div class=eyebrow>NEW YEAR　✦　2027</div><button id=back>Home</button></div>
-<div class=settingsbar><h1>Card studio</h1><span class=pill id=connectionLabel>Local mode</span></div>
+<div class=settingsbar><div class=eyebrow>NEW YEAR　✦　2027</div></div>
+<div class=settingsbar><h1>Card studio</h1><span class=pill id=connectionLabel>Google</span></div>
 <div id=connected></div>
 <nav><button>1. Guests</button><button>2. Cards</button><button>3. QR tags</button></nav>
 <section id=settings class=stage><h2>Who’s on your list?</h2>
@@ -70,9 +69,9 @@ article h3{font:bold 24px Georgia}
 <label>Guest list<textarea id=bulk rows=3 placeholder="Paste names here, one per line or separated by commas"></textarea></label>
 <button id=importNames>Add names</button> <span>Only first names appear on cards and tags.</span>
 <div id=chips></div><details><summary>Save or reopen a project</summary>
-<p>Save before leaving. Photos and songs stay on this device until you publish them. Keep your project file private.</p>
+<p>Save a backup with your photos and songs. Online drafts are private until you publish a card. Keep your project file private.</p>
 <button id=save>Save project</button><label>Open project<input type=file id=load accept=".json"></label></details>
-<details><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani.github.io/new-year-2027/"></label></details>
+<details><summary>Publishing address</summary><label>Site address<input id=base value="https://officexani-new-year-2027.officexani.workers.dev/"></label></details>
 </section>
 <div class=stage><h2>Personalize cards <span id=count></span></h2>
 <div id=list></div>
@@ -91,11 +90,9 @@ const standard='I hope 2027 brings you more of those evenings when you laugh so 
 let cards=[]
 const noteDefault=$('#defaultNote');noteDefault.value=standard
 let stored=null
-try{stored=JSON.parse(localStorage.getItem('ny-studio-settings-v9')||'null')}catch{}
-if(stored){$('#host').value=stored.host||'Aniruddha';$('#base').value=stored.base||$('#base').value;noteDefault.value=stored.defaultNote||standard}
 function sender(d){return first(d.sender||$('#host').value)}
 function defaults(){return noteDefault.value.trim()||standard}
-function saveDraft(){try{localStorage.setItem('ny-studio-settings-v9',JSON.stringify({host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value,cards:cards.map(({photo,song,...d})=>d)}))}catch{}}
+function saveDraft(){window.cloudCards?.changed()}
 function refreshCardLinks(){document.querySelectorAll('.cloud-actions').forEach(el=>{el.hidden=!window.cloudCards?.authorized;el.querySelectorAll('[data-cloud]').forEach(b=>b.disabled=!window.cloudCards?.authorized)})}
 window.refreshCardLinks=refreshCardLinks
 window.loadCloudRecords=rows=>{for(const d of rows){const i=cards.findIndex(c=>c.id===d.id);if(i>=0){$('#list').children[i].remove();cards.splice(i,1)};add(d)}saveDraft();clearTags()}
@@ -129,7 +126,7 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  function updateTitle(){title.textContent=d.name.trim()||'New recipient'}
  for(let [f,k] of [[n,'name'],[h,'sender'],[m,'message'],[photoUrl,'photoUrl'],[songUrl,'songUrl']]){f.value=d[k]||'';f.oninput=()=>{d[k]=f.value;updateTitle();clearTags()}}
  updateTitle();link.textContent=d.liveUrl||''
- publish.onclick=async()=>{if(!valid([d]))return;try{publish.disabled=true;if((d.photo&&!d.photoUrl)||(d.song&&!d.songUrl))throw Error('For live links use published HTTPS photo/music URLs, or remove the local upload.');const url=await window.cloudCards.publish(d,sender(d),$('#base').value);d.liveUrl=url;link.textContent=url;saveDraft();statusEl.textContent='Live card saved. The same link will show future edits.'}catch(e){statusEl.textContent=e.message}finally{refreshCardLinks()}}
+ publish.onclick=async()=>{if(!valid([d]))return;try{publish.disabled=true;if((d.photo&&!d.photoUrl)||(d.song&&!d.songUrl))throw Error('For live links use published HTTPS photo/music URLs, or remove the local upload.');const url=await window.cloudCards.publish(d,sender(d),$('#base').value);d.liveUrl=url;link.textContent=url;clearTags();statusEl.textContent='Live card saved. The same link will show future edits.'}catch(e){statusEl.textContent=e.message}finally{refreshCardLinks()}}
  copy.onclick=async()=>{if(!d.liveUrl){statusEl.textContent='Publish this card first.';return}try{await navigator.clipboard.writeText(d.liveUrl);statusEl.textContent='Live link copied.'}catch{link.textContent=d.liveUrl;statusEl.textContent='Select and copy the link.'}}
  revoke.onclick=async()=>{if(!d.liveUrl||!confirm('Unpublish this live card? Its link will stop working.'))return;try{await window.cloudCards.unpublish(d.id);delete d.liveUrl;link.textContent='Unpublished';saveDraft();clearTags()}catch(e){statusEl.textContent=e.message}}
  refreshCardLinks()
@@ -187,7 +184,7 @@ $('#export').onclick=async()=>{
  statusEl.textContent='Keep your project JSON private. Publish only the files inside the website ZIP.'
 }
 </script>
-<script src=tags.js></script><script src=cloud-config.js></script><script src=studio-cloud.js></script><script>
+<script src=tags.js></script><script>
 const front=$('#front'),main=$('main'),account=$('#account')
 const tabs=[...document.querySelectorAll('nav button')]
 function stage(i){
@@ -198,25 +195,10 @@ function stage(i){
 }
 tabs.forEach((el,i)=>el.onclick=()=>stage(i))
 $('#next').onclick=()=>{if(valid())stage(2)}
-function openStudio(open){
- front.hidden=open;main.hidden=!open;document.body.classList.toggle('welcome',!open)
- if(open)$('#connected').append(account);else front.insertBefore(account,$('#enter'))
- stage(0)
-}
-const profile=$('#profile')
-profile.value=first($('#host').value)
-profile.onkeydown=e=>{if(e.key==='Enter')$('#enter').click()}
-profile.oninput=e=>e.stopPropagation()
-$('#enter').onclick=()=>{
- if(!first(profile.value)){profile.value='';profile.reportValidity();return}
- $('#host').value=first(profile.value);clearTags();openStudio(true)
-}
-$('#back').onclick=()=>{profile.value=first($('#host').value);openStudio(false)}
-if(!window.NEW_YEAR_FIREBASE?.projectId)account.hidden=true
-else{
- $('#enter').className=''
- new MutationObserver(()=>{if(window.cloudCards?.authorized&&main.hidden)openStudio(true)}).observe($('#connectionLabel'),{childList:true})
+function openStudio(){
+ front.hidden=true;main.hidden=false;document.body.classList.remove('welcome')
+ $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script></html>
+</script><script src="studio-cloud.js"></script></html>
 
