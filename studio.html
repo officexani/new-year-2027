@@ -4,7 +4,6 @@
 *{box-sizing:border-box}body{margin:30px auto;padding:0 16px;max-width:960px;background:#f7f2e6;color:#154435;font:16px/1.5 system-ui}h1,h2{font-family:Georgia}section,article{background:#fffdf7;border:1px solid #dad4bf;border-radius:20px;padding:18px;margin:14px 0}
 input,textarea,button{font:inherit;color:inherit;border-radius:11px;padding:10px;border:1px solid #cdcbb9;width:100%;display:block;margin:5px 0 12px}button{background:#174e3c;color:white;font-weight:bold;width:auto;display:inline-block;cursor:pointer;margin-right:6px;padding:11px 17px}
 button:last-child{background:#fff;color:#174e3c}label{font-weight:600}input,textarea{font-weight:400}#sheet{display:flex;flex-wrap:wrap;gap:3mm;justify-content:center}canvas{width:60mm;height:69mm;background:white;break-inside:avoid}
-dialog{width:min(450px,96vw);padding:0;border:0;border-radius:20px;text-align:center}iframe{width:100%;height:78vh;border:none}
 @page{size:A4;margin:7mm}@media print{body{margin:0;padding:0;background:white}body>*:not(#sheet){display:none}#sheet{display:grid;grid-template-columns:repeat(3,60mm);gap:2mm}}
 header{padding:32px;background:radial-gradient(ellipse at 90% 120%,#33725b,transparent 70%),#103b32;border-radius:22px;color:#fff9eb}header h1{font-size:clamp(30px,5vw,52px);line-height:1.1;margin:14px 0}header a,.year{color:#f4d299}.year{font-size:12px;letter-spacing:2px}h2{margin:8px 0 16px}section,article{padding:clamp(15px,3vw,28px)}details{padding:14px 0;border-top:1px solid #ddd4c3}summary{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.15)}#links a{color:#174e3c;display:block;padding:6px 0}#count,span{font:14px system-ui;color:#617469}textarea{resize:vertical}button{max-width:100%}article{border-left:4px solid #b4904b}#status{font-weight:600}#sheet{padding-bottom:20px}@media print{#sheet{padding:0}canvas{break-inside:avoid}}
 
@@ -91,8 +90,7 @@ article h3{font:bold 24px Georgia}
 <p class=small-note id=pdfInfo></p><button id=tags>Create all QR tags &amp; download PDF</button><button id=pdfAgain hidden>Download PDF again</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
 <div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
-<dialog><iframe sandbox="allow-scripts" allow="autoplay"></iframe><button onclick="this.parentElement.close()">Close preview</button></dialog>
-<script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
+<script src=slides.js></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
 <script>
 const $=s=>document.querySelector(s),first=s=>s.trim().split(/\s+/)[0],statusEl=$('#status')
 const standard='I hope 2027 brings you more of those evenings when you laugh so hard you forget to check the time.'
@@ -132,7 +130,7 @@ async function removeGuest(d){
  if(i<0||$('#list').children[i].inert)return
  const row=$('#list').children[i],label=d.name.trim()||'this guest'
  if(row.querySelector('input:disabled')){alert('Wait for the file to finish loading.');return}
- if((d.liveUrl||d.photo||d.song||d.photoRef||d.songRef||d.message!==defaults())&&!confirm('Remove '+label+' and their card?'+(d.liveUrl?' Their shared link and printed QR will stop working.':'')))return
+ if((d.liveUrl||d.photo||d.song||d.photoRef||d.songRef||d.slides?.length||d.message!==defaults())&&!confirm('Remove '+label+' and their card?'+(d.liveUrl?' Their shared link and printed QR will stop working.':'')))return
  row.inert=true;$('#chips').inert=true;document.querySelector('nav').inert=true
  try{
   if(d.liveUrl)await window.cloudCards.unpublish(d.id)
@@ -145,13 +143,14 @@ async function removeGuest(d){
 function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  cards.push(d);clearTags()
  let el=document.createElement('article')
- el.innerHTML='<h3>Recipient card</h3><div class=card-grid><label>To · recipient<input maxlength=48 placeholder="First name"></label><label>From · this card only<input maxlength=36 placeholder="Sender’s first name"></label></div><label>Handwritten message<textarea rows=4 maxlength=180></textarea></label><details open><summary>Photo &amp; music</summary><p class=mediaStatus role=status></p><label>Cover photo (rose by default)<input type=file accept="image/png,image/jpeg,image/webp"></label><button>Clear image</button><label>Song (MP3 recommended)<input type=file accept="audio/*"></label><button>Clear song</button><label>Or paste a direct photo link<input type=url placeholder="https://…"></label><label>Or paste a direct audio link<input type=url placeholder="https://…"></label><p class=small-note>Use your own files or direct HTTPS file links that allow browser downloads. After sharing, edits to names, wishes and media automatically update the same link. Anyone with the shared card can access its media.</p></details><div class=actions><button>Preview card</button><button>Remove recipient</button></div><div class=cloud-actions><div class=actions><button data-cloud disabled>Share card</button><button data-cloud disabled>Copy link</button><button data-cloud disabled class=danger>Disable link</button></div><p class=linkbox></p></div>'
+ el.innerHTML='<h3>Recipient card</h3><div class=card-grid><label>To · recipient<input maxlength=48 placeholder="First name"></label><label>From · this card only<input maxlength=36 placeholder="Sender’s first name"></label></div><label>Handwritten message<textarea rows=4 maxlength=180></textarea></label><details open><summary>Photo &amp; music</summary><p class=mediaStatus role=status></p><label>Cover photo (rose by default)<input type=file accept="image/png,image/jpeg,image/webp"></label><button>Clear image</button><label>Song (MP3 recommended)<input type=file accept="audio/*"></label><button>Clear song</button><label>Or paste a direct photo link<input type=url placeholder="https://…"></label><label>Or paste a direct audio link<input type=url placeholder="https://…"></label><p class=small-note>Use your own files or direct HTTPS file links that allow browser downloads. After sharing, edits to names, wishes and media automatically update the same link. Anyone with the shared card can access its media.</p></details><div class=actions><button title="Open this card in a new tab">Preview card</button><button>Remove recipient</button></div><div class=cloud-actions><div class=actions><button data-cloud disabled>Share card</button><button data-cloud disabled>Copy link</button><button data-cloud disabled class=danger>Disable link</button></div><p class=linkbox></p></div>'
  const wrap=document.createElement('details'),summary=document.createElement('summary'),editor=document.createElement('div')
  wrap.className='guestDetails';summary.className='guest';editor.className='editor'
  summary.append(el.firstElementChild);editor.append(...el.childNodes);wrap.append(summary,editor);el.append(wrap)
  wrap.ontoggle=()=>{if(wrap.open)for(const other of document.querySelectorAll('.guestDetails[open]'))if(other!==wrap)other.open=false}
  $('#list').append(el)
  let [n,h,m,img,song,photoUrl,songUrl]=el.querySelectorAll('input,textarea'),[ci,cs,p,r,publish,copy,revoke]=el.querySelectorAll('button')
+ setupSlides(editor,d)
  const title=el.querySelector('h3'),link=el.querySelector('.linkbox')
  function updateTitle(){title.textContent=d.name.trim()||'New recipient'}
  for(let [f,k] of [[n,'name'],[h,'sender'],[m,'message'],[photoUrl,'photoUrl'],[songUrl,'songUrl']]){f.value=d[k]||'';f.oninput=()=>{d[k]=f.value;if(k.endsWith('Url')){const key=k.slice(0,-3);delete d[key];delete d[key+'Name'];(key==='photo'?img:song).value='';(key==='photo'?ci:cs).style.display='none';window.cloudCards.mediaChanged(d,key)}else window.cloudCards.textChanged(d);updateTitle();clearTags()}}
@@ -179,7 +178,7 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  publish.disabled=copy.disabled=true
  try{
  hint.textContent='Preparing your card…'
- const version=JSON.stringify([sender(d),d.name,d.message,d.photoUrl,d.songUrl,d.photo,d.song])
+ const version=JSON.stringify([sender(d),d.name,d.message,d.photoUrl,d.songUrl,d.photo,d.song,d.slideshow,d.slides])
  const url=d.liveUrl&&lastSent===version?d.liveUrl:await window.cloudCards.publish(d,sender(d))
  lastSent=version
  d.liveUrl=url;repair.hidden=false;link.textContent=url;clearTags()
@@ -206,19 +205,36 @@ function add(d={id:crypto.randomUUID(),name:'',message:defaults()}){
  f.disabled=true
  try{
  if(k==='photo'){
- let im=await createImageBitmap(file),c=document.createElement('canvas'),scale=Math.min(1,1500/Math.max(im.width,im.height))
- c.width=im.width*scale;c.height=im.height*scale;c.getContext('2d').drawImage(im,0,0,c.width,c.height);d[k]=c.toDataURL('image/webp',.91)
+ let im=await createImageBitmap(file),c=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(im.width,im.height))
+ c.width=im.width*scale;c.height=im.height*scale;const brush=c.getContext('2d');brush.imageSmoothingQuality='high';brush.drawImage(im,0,0,c.width,c.height);im.close();d[k]=c.toDataURL('image/webp',.96)
  }else d[k]=await new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(file)})
  window.cloudCards.mediaChanged(d,k);delete d[k+'Url'];(k==='photo'?photoUrl:songUrl).value=''
  d[k+'Name']=file.name;refresh();clearTags();$('#mediaHelp').open=true
  }catch{alert('Could not read this file')}finally{f.disabled=false}
  }
  }
- p.onclick=async()=>{if(!valid([d]))return;p.disabled=true;hint.textContent='Preparing preview…';try{const ready=await prepareCard(d);$('iframe').srcdoc=page(ready,true);$('dialog').showModal();hint.textContent='Preview ready.'}catch(e){hint.textContent=e.message}finally{p.disabled=false}}
+ p.onclick=()=>{
+  if(!valid([d]))return
+  const key=crypto.randomUUID()
+  const url='view.html?preview='+key
+  const snapshot={...d,slides:d.slides.map(s=>({...s}))},host=sender(d)
+  const tab=window.open(url,'_blank')
+  if(!tab){hint.textContent='Allow pop-ups for this site, then tap Preview card again.';return}
+  hint.textContent='Opening a private preview…'
+  let pending
+  previews.set(key,{tab,read:async()=>{
+   try{
+    pending??=prepareCard(snapshot)
+    const ready=await pending
+    hint.textContent='Preview opened in a new tab.'
+    return {name:first(ready.name),host,message:ready.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
+   }catch(e){pending=null;hint.textContent=e.message;throw e}
+  }})
+  const cleanup=setInterval(()=>{if(tab.closed){clearInterval(cleanup);previews.delete(key)}},5000)
+ }
  r.onclick=()=>removeGuest(d)
 
 }
-$('dialog').onclose=()=>$('iframe').srcdoc=''
 $('#add').onclick=()=>{add();const row=$('#list').lastElementChild;row.querySelector('details').open=true;row.querySelector('input').focus()};if(Array.isArray(stored?.cards)&&stored.cards.length)stored.cards.filter(d=>d&&typeof d.name==='string'&&typeof d.message==='string'&&/^[a-f0-9-]{36}$/.test(d.id)).forEach(add);if(!cards.length)add()
 let previousDefault=defaults()
 noteDefault.oninput=()=>{
@@ -233,12 +249,21 @@ $('#host').oninput=()=>cards.forEach((d,i)=>{
 })
 document.oninput=e=>{if(e.target.id!=='layout')clearTags()}
 function valid(arr=cards){
- if($('input:disabled')||!arr.length||!first($('#host').value)||arr.some(d=>!first(d.name)||!d.message.trim())){alert('Finish loading files and fill in the names and greetings.');return false}
+ const missing=arr.find(d=>d.slideshow&&!d.slides?.length)
+ if(missing){alert('Add photos for '+missing.name+' or switch off their slideshow.');return false}
+ if($('input:disabled')||!arr.length||arr.some(d=>!sender(d)||!first(d.name)||!d.message.trim())){alert('Finish loading files and fill in the names and greetings.');return false}
  for(const d of arr)for(const k of ['photoUrl','songUrl'])if(d[k]){try{const u=new URL(d[k]);if(u.protocol!=='https:'||u.username||u.password)throw Error()}catch{alert('Use valid HTTPS media URLs.');return false}}
  return true
 }
+const previews=new Map()
+window.readPreview=(key,tab)=>{
+ const entry=previews.get(key)
+ if(!entry||entry.tab!==tab)throw Error('Preview expired. Open Preview card again in the studio.')
+ return entry.read()
+}
 const mediaCache=new WeakMap()
 async function prepareCard(d){
+ if(d.slideshow)for(const s of d.slides||[])await window.cloudCards.hydrate(s,'photo')
  for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)
  const ready={...d}
  const cache=mediaCache.get(d)||{};mediaCache.set(d,cache)
@@ -266,12 +291,12 @@ function page(d,preview){
  return template.replace(/intro\.mp4|intro-final\.jpg|ani-bold\.ttf|midnight\.png|hooghly\.png|[a-z0-9-]+\.mp3/g,f=>preview?'data:'+(f.endsWith('.mp4')?'video/mp4':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.ttf')?'font/ttf':f.endsWith('.mp3')?'audio/mpeg':'image/png')+';base64,'+artFiles[f]:'../'+f).replace('ani.ttf',()=>preview?font:'../ani.ttf').replace('/*payload*/{}',()=>JSON.stringify(payload).replaceAll('<','\\u003c'))
 }
 function extension(s){return ({mp4:'.m4a','x-m4a':'.m4a',wav:'.wav' ,ogg:'.ogg',webm:'.webm','x-wav':'.wav',aac:'.aac',flac:'.flac'})[s.split(';')[0].split('/')[1]]||'.mp3'}
-$('#save').onclick=async()=>{try{for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
+$('#save').onclick=async()=>{try{for(const d of cards)for(const s of d.slides||[])await window.cloudCards.hydrate(s,'photo');for(const d of cards)for(const k of ['photo','song'])await window.cloudCards.hydrate(d,k)}catch(e){alert(e.message);return}if(!$('input:disabled'))download(new Blob([JSON.stringify({cards,host:$('#host').value,base:$('#base').value,defaultNote:noteDefault.value})]),'New-Year-project.json')}
 $('#load').onchange=async e=>{
  try{
  let j=JSON.parse(await e.target.files[0].text())
  if(!Array.isArray(j.cards)||!j.cards.every(d=>/^[a-f0-9-]{36}$/.test(d.id)&&typeof d.name==='string'&&typeof d.message==='string'))throw Error()
- cards=[];$('#list').replaceChildren();$('#host').value=j.host;$('#base').value=j.base;noteDefault.value=j.defaultNote||standard;j.cards.forEach(d=>{delete d.photoRef;delete d.songRef;add(d)});saveDraft()
+ cards=[];$('#list').replaceChildren();$('#host').value=j.host;$('#base').value=j.base;noteDefault.value=j.defaultNote||standard;j.cards.forEach(d=>{delete d.photoRef;delete d.songRef;d.slides=(d.slides||[]).filter(s=>s.photo?.startsWith('data:image/')).map(s=>({photo:s.photo}));add(d)});saveDraft()
  }catch{alert('Choose a saved card project.')}
 }
 $('#export').onclick=async()=>{
@@ -309,5 +334,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=tags4"></script></html>
+</script><script src="studio-cloud.js?v=photos1"></script></html>
 

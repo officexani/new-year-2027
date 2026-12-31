@@ -44,3 +44,4 @@ After unfolding a live card, guests can reply to the host or create a video stat
 ## Guests and PDF tags
 
 Remove a guest with the × beside their name. Confirming removal of a shared card disables its link and printed QR. Open one guest at a time in Cards. The QR tab generates all links and a single PDF. The 14-page option spreads guests across fourteen sheets, leaving unused pages blank for smaller lists. Choose 12 or 14 tags per A4 sheet for compact printing.
+Per guest, enable Photo slideshow under Cards and choose up to ten photos. Drag and pinch or use the zoom slider to frame each 4:5 crop. Disabling hides these pictures on the shared card and retains them in the private draft. Keep all media together below 11 MB per greeting. After reading, open Photos for a looping slideshow. The same music track loops independently. Reply videos include one pass through the photos.

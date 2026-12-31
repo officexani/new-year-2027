@@ -6,4 +6,5 @@ fs.writeFileSync('template.js','const template='+JSON.stringify(s)+',font="data:
 
 fs.appendFileSync('template.js',';const artFiles='+JSON.stringify(Object.fromEntries(['intro.mp4','intro-final.jpg','ani-bold.ttf','midnight.png','hooghly.png','gentle-healing-intimate.mp3','paper-fabric-page-turn-33.mp3','fireworks-03.mp3'].map(f=>[f,fs.readFileSync(f).toString('base64')]))))
 
-fs.writeFileSync('index.html',s.replace('hooghly.png',()=> 'data:image/png;base64,'+fs.readFileSync('hooghly.png').toString('base64')).replace('midnight.png',()=> 'data:image/png;base64,'+fs.readFileSync('midnight.png').toString('base64')))
+// Keep the online shell small. The offline template above retains the embedded rose.
+fs.writeFileSync('index.html',s.replace(/data:image\/png;base64,[A-Za-z0-9+/=]{2000000,}/,'rose-cover.png'))

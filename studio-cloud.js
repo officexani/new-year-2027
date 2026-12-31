@@ -9,7 +9,7 @@ async function request(action,fields={}){
  return data
 }
 let known=new Set()
-function refs(rows){return new Set(rows.flatMap(d=>[d.photoRef,d.songRef]).filter(Boolean))}
+function refs(rows){return new Set(rows.flatMap(d=>[d.photoRef,d.songRef,...(d.slides||[]).map(s=>s.photoRef)]).filter(Boolean))}
 const liveUpdates=new Map()
 function note(d,text){
  const el=$('#list').children[cards.indexOf(d)]?.querySelector('.mediaStatus')
@@ -32,7 +32,7 @@ async function storeMedia(d){
   }
   if(!d[k]||d[k+'Ref'])continue
   const id=crypto.randomUUID(),value=d[k]
-  note(d,'Uploading '+k+' to Cloudflareâ€¦')
+  note(d,'Uploading '+k+' to Cloudflare…')
   await request('putMedia',{id,value})
   if(d[k]===value)d[k+'Ref']=id
  }
@@ -40,12 +40,12 @@ async function storeMedia(d){
 async function persist(){
  if(!api.authorized||busy||!dirty)return
  if($('input:disabled')){timer=setTimeout(persist,1000);return}
- busy=true;save.disabled=true;report('Savingâ€¦')
+ busy=true;save.disabled=true;report('Saving…')
  const before=sequence
  try{
- for(const d of cards)await storeMedia(d)
+ for(const d of cards){await storeMedia(d);for(const slide of d.slides||[])await storeMedia(slide)}
  if(before!==sequence){timer=setTimeout(persist,500);return}
- const rows=cards.map(({photo,song,...d})=>d)
+ const rows=cards.map(({photo,song,slides,...d})=>({...d,slides:(slides||[]).map(({photoRef})=>({photoRef}))}))
  const result=await request('save',{revision,project:{host:$('#host').value,defaultNote:noteDefault.value,base:$('#base').value,cards:rows}})
  revision=result.revision
  const current=refs(rows)
@@ -57,8 +57,9 @@ async function persist(){
   if(!d.liveUrl){liveUpdates.delete(d);continue}
   if(before!==sequence)break
   if(!first(d.name)||!sender(d)||!d.message.trim())throw Error('Complete both names and the greeting before updating.')
+  if(d.slideshow&&!d.slides?.length){note(d,'Add photos to update this link.');continue}
   await api.publish(d,sender(d))
-  if(liveUpdates.get(d)===fields){liveUpdates.delete(d);note(d,'Updated Â· The same QR and link now show your changes.')}
+  if(liveUpdates.get(d)===fields){liveUpdates.delete(d);note(d,'Updated · The same QR and link now show your changes.')}
  }
  if(before===sequence){dirty=false;report('Saved on Cloudflare.')}
  else timer=setTimeout(persist,500)
@@ -67,7 +68,7 @@ async function persist(){
 }
 const api=window.cloudCards={authorized:false,hydrate,
  textChanged(d){
-  if(d.liveUrl){liveUpdates.set(d,new Set(['text']));note(d,'Updating this linkâ€¦')}
+  if(d.liveUrl){liveUpdates.set(d,new Set(['text']));note(d,'Updating this link…')}
  },
  async inbox(){
   const panel=$('#inbox')
@@ -94,12 +95,12 @@ const api=window.cloudCards={authorized:false,hydrate,
  mediaChanged(d,k){
   delete d[k+'Ref']
   if(d.liveUrl)liveUpdates.set(d,new Set([...(liveUpdates.get(d)||[]),k]))
-  note(d,d.liveUrl?'Updating this linkâ€¦':'Saving privatelyâ€¦')
+  note(d,d.liveUrl?'Updating this link…':'Saving privately…')
  },
  changed(){if(!api.authorized)return;dirty=true;sequence++;report('Unsaved changes');clearTimeout(timer);timer=setTimeout(persist,1400)},
  async publish(d,host){
  const ready=await prepareCard(d)
- const card={name:first(d.name),host,message:d.message,photo:ready.photo,song:ready.song}
+ const card={name:first(d.name),host,message:d.message,photo:ready.photo,song:ready.song,slides:slideImages(ready)}
  if(JSON.stringify(card).length>16000000)throw Error('Choose a smaller photo or song. Keep the combined files below 11 MB.')
  await request('publish',{id:d.id,card})
  return location.origin+'/view.html?id='+d.id
@@ -111,7 +112,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 logout.onclick=()=>{google.accounts.id.disableAutoSelect();location.reload()}
 async function signedIn(r){
  if(api.authorized)return
- token=r.credential;report('Opening your saved cardsâ€¦')
+ token=r.credential;report('Opening your saved cards…')
  try{
  const data=await request('load')
  revision=data.revision

@@ -47,8 +47,10 @@ export default {
    if(!v||!['name','host','message'].every(k=>typeof v[k]==='string'&&v[k].length<=180)||JSON.stringify(v).length>16000000)return error('Invalid greeting')
    if([v.name,v.host,v.message].join('').length>320)return error('Greeting too long')
    if(v.photo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.photo))return error('Choose a PNG, JPEG or WebP photo')
+   if(v.slides!==undefined&&(!Array.isArray(v.slides)||v.slides.length>10||v.slides.some(x=>typeof x!=='string'||!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))))return error('Invalid slideshow')
    if(v.song&&!/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v.song))return error('Choose an audio file')
    d.card=Object.fromEntries(['name','host','message','photoUrl','songUrl','photo','song'].filter(k=>typeof v[k]==='string').map(k=>[k,v[k]]))
+   if(v.slides?.length)d.card.slides=v.slides
   }
   return room(card?'card:'+d.id:'draft:'+owner).fetch('https://room/write',{method:'POST',body:JSON.stringify({...d,owner})})
  }

@@ -47,12 +47,38 @@ export function start3D(o){
  if(red||Math.round(x/14)%2===0)sprite(world,x,y,z-1,red?4:17,red?0xff3924:0xff953b,.96)
  if(!red)sprite(world,x,y,z-1,3.2,0xffedbe)
  }
- const traffic=[]
- for(let i=0;i<65;i++){
- let dir=i%2?1:-1
- let car=sprite(world,0,1.8,dir*8,3+Math.random()*2,dir===1?0xffc590:0xff5533)
- traffic.push([car,dir*(7+Math.random()*5),Math.random()*700])
+ // Four lanes of taxis, cars and buses. Shared geometry keeps the traffic to two draw calls.
+ const vehicles=[],bodyParts=[],lights=[],matrix=new T.Matrix4()
+ const palette=[0xfcb828,0xd4c8af,0x6f777e,0xbd5031,0xf9b121,0x416580]
+ for(let lane=0;lane<4;lane++){
+  const dir=lane<2?1:-1,z=[-10,-4,4,10][lane],count=lane%2?17:21
+  for(let i=0;i<count;i++){
+   const bus=(i+lane*3)%8===0,length=bus?10:4.8,height=bus?3.65:1.95
+   const car={z,dir,speed:[8,11,10,7][lane],start:(i+.22*Math.sin(i*7+lane)+lane*.36)*760/count}
+   vehicles.push(car)
+   const part=(list,x,y,d,w,h,depth,color)=>list.push({car,x:x*dir,y,z:z+d,w,h,depth,color})
+   const color=bus?0x3478a0:palette[(i+lane)%palette.length]
+   part(bodyParts,0,1.28,0,length,1.03,2.25,color)
+   part(bodyParts,-.14,1.75+(height-1.75)*.5,0,bus?9.8:3,bus?1.65:.65,2.02,0x142634)
+   part(bodyParts,-.14,bus?3.5:2.12,0,bus?9.9:3.1,.21,2.12,bus?0xe9c782:color)
+   for(const end of [-1,1]){
+    part(bodyParts,end*length*.32,.81,0,.79,.68,2.32,0x100f13)
+    part(lights,end*length*.5,1.63,-1.13,.88,.64,.55,end>0?0xfff4cc:0xff3514)
+   }
+   if(bus)for(let j=-4;j<5;j++)part(lights,j,2.61,-1.03,.76,.66,.08,0xffcb74)
+  }
  }
+ function fleet(parts,material){
+  const mesh=new T.InstancedMesh(cube,material,parts.length)
+  mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  parts.forEach((p,i)=>mesh.setColorAt(i,new T.Color(p.color)))
+  world.add(mesh)
+  return ()=>{parts.forEach((p,i)=>{
+   matrix.makeScale(p.w,p.h,p.depth);matrix.setPosition(p.car.x+p.x,p.y,p.z);mesh.setMatrixAt(i,matrix)
+  });mesh.instanceMatrix.needsUpdate=true}
+ }
+ const moveBodies=fleet(bodyParts,new T.MeshStandardMaterial({roughness:.56}))
+ const moveLights=fleet(lights,new T.MeshBasicMaterial({toneMapped:false}))
  const target=new T.WebGLRenderTarget(800,500,{samples:0})
  const water=new T.Mesh(new T.PlaneGeometry(3400,2600,160,120),new T.ShaderMaterial({
  uniforms:{mirror:{value:target.texture},photo:{value:texture},clock:{value:0},level:{value:.5},resolution:{value:new T.Vector2()}},
@@ -161,7 +187,7 @@ export function start3D(o){
  }
  function resize(){
  W=innerWidth;H=innerHeight;aspect=W/H;level=aspect<1?.625:.528;dist=630
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2400000/(W*H))))
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2.5,Math.sqrt(3200000/(W*H))))
  renderer.setSize(W,H)
  camera.aspect=aspect;camera.fov=360/pi*Math.atan(Math.max(334/aspect,185)/dist)
  camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]=1-2*level;camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();pose()
@@ -191,7 +217,8 @@ export function start3D(o){
  
  boat.scale.setScalar(span*aspect*.073)
  boat.rotation.set(0,-angle,.285+Math.sin(time*.81)*.016)
- for(let [car,speed,shift] of traffic)car.position.x=((shift+speed*time)%700+700)%700-350
+ for(const car of vehicles)car.x=car.dir*((car.start+car.speed*time)%760-380)
+ moveBodies();moveLights()
  if(!o.fireworksActive()){if(explosions.length){for(const {group,rocket,lines,flash} of explosions){world.remove(group);rocket.geometry.dispose();rocket.material.dispose();lines.geometry.dispose();lines.material.dispose();flash.material.dispose()}explosions.length=0}last=0}else if(!last){last=now;burst(.18*W,.129*H,-520);burst(.8*W,.155*H,-790);burst(.47*W,.09*H,-410);if(!o.still){burst(.36*W,.185*H,580,-66);burst(.63*W,.16*H,675,66)}}
  if(o.fireworksActive()&&!o.still&&now-last>1470){
  last=now
@@ -211,7 +238,7 @@ export function start3D(o){
  document.body.prepend(canvas);canvas.id='webgl';draw(performance.now())
  document.body.classList.add('gpu')
  if(o.still){let redraw=()=>requestAnimationFrame(()=>draw(last));setTimeout(redraw,340);texture.onUpdate=()=>{texture.onUpdate=null;redraw()};for(let ev of ['resize','pointerup','keydown','pointermove','cardchange'])addEventListener(ev,()=>setTimeout(redraw,140));document.fonts.ready.then(redraw)}
- const ready=Promise.all([skyReady,card.ready]).then(()=>new Promise(resolve=>requestAnimationFrame(()=>{if(o.still)draw(last);resolve()})))
+ const ready=Promise.all([card.ready]).then(()=>new Promise(resolve=>requestAnimationFrame(()=>{if(o.still)draw(last);resolve()})))
  return {ready,burst:(x,y)=>{
  if(o.still||!o.sceneVisible()||!o.fireworksActive())return
  if(o.state().fold>.98&&Math.abs(x-W*.17)<.01){for(let k=-2;k<=2;k++)burst(W*(.5+k*.17),H*(.066+.026*Math.abs(k)),1020+Math.abs(k)*155,k*114)}

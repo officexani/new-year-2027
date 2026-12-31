@@ -6,19 +6,20 @@ export function makeLetter(T,o){
  const image=o.data.photo?new Image():null
  const maps=[],creamColor='#fff7e4'
  function surface(parent,points,z,base,paint,elevation=0){
- const c=document.createElement('canvas');let ratio=innerWidth<720?.6:.85;c.width=W*ratio;c.height=H*ratio
+ const c=document.createElement('canvas');const photoFace=parent===cover&&z>0;let ratio=photoFace?(innerWidth<720?1:1.5):innerWidth<720?.6:.85;c.width=W*ratio;c.height=H*ratio
  const p=c.getContext('2d',{willReadFrequently:true}),tex=new T.CanvasTexture(c)
- p.scale(ratio,ratio);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ p.imageSmoothingQuality="high";p.scale(ratio,ratio);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  function redraw(){
  p.fillStyle=base;p.fillRect(0,0,W,H)
  const grad=p.createLinearGradient(0,0,0,H)
  grad.addColorStop(0,'#ffffff0d');grad.addColorStop(1,'#00000016');p.fillStyle=grad;p.fillRect(0,0,W,H)
  paint?.(p)
+ if(photoFace){tex.needsUpdate=true;return}
  let im=p.getImageData(0,0,c.width,c.height),pixels=im.data
  for(let j=0;j<pixels.length;j+=4){let n=(Math.random()-.5)*13;for(let i=0;i<3;i++)pixels[j+i]+=n}
  p.putImageData(im,0,0);tex.needsUpdate=true
  }
- redraw();if(base===creamColor||base==="#114635")maps.push(redraw)
+ if(base===creamColor||base==="#114635")maps.push(redraw);else redraw()
  let shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
  let geo=new T.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:false})
  const uv=geo.attributes.uv,pos=geo.attributes.position

@@ -1,6 +1,6 @@
 const fs=require('fs'),read=f=>fs.readFileSync(f,'utf8')
 const js=require('esbuild').buildSync({entryPoints:['world.js'],bundle:true,write:false,minify:true,globalName:'Midnight',legalComments:'inline'}).outputFiles[0].text
-let s=read('index.html').replace('<html lang="en">','<html lang="en"><style>html{background:#000}body:not(.ready){opacity:0;pointer-events:none}body.ready{opacity:1;transition:opacity .38s}</style>')
+let s=read('index.html').replace('<html lang="en">','<html lang="en"><style>html{background:#000}html:has(body:not(.ready))::after{content:"";position:fixed;z-index:2147483647;left:50%;top:50%;width:36px;height:36px;border:3px solid #ffe5ad38;border-top-color:#ffe5ad;border-radius:50%;pointer-events:none;opacity:0;animation:orbitRing .88s linear infinite,showRing .16s .35s forwards}@keyframes orbitRing{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes showRing{to{opacity:1}}body:not(.ready){opacity:0;pointer-events:none}body.ready{opacity:1;transition:opacity .38s}</style>')
 .replace('scenery.onload=()=>paint()','scenery.onload=()=>{if(!gpu)paint()}')
 .replace('let raf,view','let gpu=false;let raf,view')
 .replace("()=>{paint();fit()});paint()","()=>{if(!gpu)paint();fit()})")

@@ -1,8 +1,9 @@
 let raf,view=0,burst=()=>{},orbit=()=>{}
 const scenery=new Image()
 scenery.onload=()=>paint()
-scenery.src='hooghly.png'
+function loadFallback(){if(!scenery.src)scenery.src='hooghly.png'}
 function paint(){
+ loadFallback()
  cancelAnimationFrame(raf)
  const c=$('canvas'),g=c.getContext('2d'),w=innerWidth,h=innerHeight,D=Math.min(2.5,Math.max(1.5,devicePixelRatio)),narrow=h>w
  const river=h*(narrow?.365:.465),scale=Math.min(w/690,h/385),deck=river-29*scale

@@ -15,7 +15,7 @@ assert(read('audio.js').includes('function fireworkSfx')&&read('audio.js').inclu
 assert(read('world.js').includes('!shot.sounded')&&read('scene.js').includes('!shot.sounded'))
 assert(gesture.includes('let bridgeRevealed=false')&&gesture.includes('bridgeRevealed=true'))
 assert(read('world.js').includes('if(!o.sceneVisible())')&&read('scene.js').includes('if(!bridgeRevealed)'))
-assert(read('audio.js').includes('[.10,.055]'))
+assert(read('audio.js').includes('[.065,.032]'))
 assert(gesture.includes('closeCard()')&&gesture.includes('intro.mp4')&&read('world.js').includes('o.fireworksActive()'))
 assert(fs.statSync('intro.mp4').size>0&&fs.statSync('flowers.svg').size>0)
 assert(!gesture.includes('closeButton')&&gesture.includes('showName()')&&gesture.includes('returnToEnvelope()')&&read('paper.js').includes('new T.BoxGeometry(8,5,.235)'))
@@ -25,5 +25,6 @@ console.log('Release assets, black intro, river reveal, quieter ambience and syn
 
 assert(gesture.includes('soundDot.hidden=false')&&gesture.includes('introCurtain')&&gesture.includes('r.bottom+27'))
 assert(!gesture.includes('intro.muted=true'))
-assert(read('studio.html').includes('Publish / update this card')&&read('studio-cloud.js').includes('signInWithPopup'))
-assert(read('firestore.rules').includes('allow list: if owner()')&&read('view.html').includes("getDoc("))
+assert(read('studio.html').includes('Preview card')&&read('studio-cloud.js').includes('google.accounts.id'))
+assert(read('worker.mjs').includes('jwtVerify')&&read('view.html').includes('/greeting?id='))
+

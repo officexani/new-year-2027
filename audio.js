@@ -1,7 +1,7 @@
 // Licensed existing music and paper turn; the additional non-musical SFX are synthesized locally.
 const music=new Audio(data.song||'gentle-healing-intimate.mp3')
 const paper=new Audio('paper-fabric-page-turn-33.mp3'), fireworks=new Audio('fireworks-03.mp3')
-const tracks=[music,paper],levels=[.28,.43]
+const tracks=[music,paper],levels=[.28,.18]
 let enabled=true,ctx,master,musicGain,musicMix=1,ambientSources=[],ambientGains=[],boomBuffers=[]
 music.loop=true
 tracks.forEach((a,i)=>{a.preload='auto';a.volume=levels[i]})
@@ -36,7 +36,14 @@ function ambient(){
   const distant=(.52+.48*Math.sin(t*.36+1.5))**2
   return l*1.75*wind+s*4.2*distant+(m-l)*.16*wind+cricket
  }))
- for(const buffer of [river,night]){
+ // Distant tyres and engine hum, fading as each vehicle passes.
+ const road=sfxBuffer(12,(t,w,l,m)=>{
+  const phase=t/12*Math.PI*2
+  const pass=Math.pow(.5+.5*Math.cos(phase*3),4)
+  const engine=Math.sin(2*Math.PI*87*t+9*Math.sin(phase*3))
+  return (.32+pass)*(l*1.5+(m-l)*.35+engine*.095)
+ })
+ for(const buffer of [river,night,road]){
   const src=ctx.createBufferSource(),g=ctx.createGain()
   src.buffer=buffer;src.loop=true;g.gain.value=0
   src.connect(g).connect(master);src.start();ambientSources.push(src);ambientGains.push(g)
@@ -44,7 +51,7 @@ function ambient(){
 }
 function refreshAmbience(){
  if(!ctx)return
- ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&fireworksActive&&enabled?[.10,.055][i]:0,ctx.currentTime,.32))
+ ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&enabled?(i===2?.032:fireworksActive?[.065,.032][i]:0):0,ctx.currentTime,.32))
 }
 function makeBoom(){
  const delay=.105+Math.random()*.045,freq=64+Math.random()*28,decay=.15+Math.random()*.08
@@ -62,7 +69,7 @@ function fireworkSfx(pan=0){
  if(!boomBuffers.length)for(let i=0;i<3;i++)boomBuffers.push(makeBoom())
  const src=ctx.createBufferSource(),g=ctx.createGain()
  src.buffer=boomBuffers[Math.floor(Math.random()*boomBuffers.length)]
- src.playbackRate.value=.86+Math.random()*.29;g.gain.value=.31+Math.random()*.13
+ src.playbackRate.value=.86+Math.random()*.29;g.gain.value=.105+Math.random()*.04
  src.connect(g)
  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-.88,Math.min(.88,pan));g.connect(p).connect(master)}
  else g.connect(master)

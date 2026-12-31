@@ -15,26 +15,67 @@
  button:disabled{opacity:.6}small{display:block;margin:8px 0}#close{float:right;margin:0;padding:5px 10px}
  #progress{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#000b;color:white;padding:8px 12px;border-radius:18px;font:13px system-ui;white-space:nowrap}
  </style>
- <aside hidden><button id="reply">Reply</button><button id="video">Video status</button></aside>
+ <style>
+ #album{position:absolute;inset:0;pointer-events:auto;display:grid;place-content:center;justify-items:center;gap:12px;background:#080b11e8;color:#fff6db;font:16px system-ui}
+ #album img{width:min(90vw,54dvh,580px);aspect-ratio:4/5;touch-action:none;border:7px solid #fff6e2;box-shadow:0 12px 60px #0009;border-radius:5px;user-select:none}
+ #album button{background:#fff6e2;color:#184737;min-width:44px}
+ #album header{display:flex;align-items:center;justify-content:space-between;width:100%}
+ </style>
+ <div id="album" hidden role="dialog" aria-label="Photos"><header><span></span><button id="back">Back to card</button></header>
+ <img draggable="false" alt=""><footer><button aria-label="Previous photo">←</button> <button id="play">Pause</button> <button aria-label="Next photo">→</button></footer></div>
+ <aside hidden><button id="photos" hidden>Photos</button><button id="reply">Reply</button></aside>
  <section hidden><button class="light" id="close" aria-label="Close">×</button>
  <h2></h2><textarea rows="3" maxlength="360" placeholder="Write a reply…"></textarea>
  <small id="info"></small><button id="send">Send reply</button><small role="status" id="sent"></small>
- <hr><small>Your reply will appear on the video as a caption. Edit or clear it before recording. Sharing is optional.</small>
+ <div id="video" hidden><hr><h2>Video status</h2><small>Your sent reply becomes the caption. Edit it here without changing the message you sent.</small><textarea id="caption" rows="2" maxlength="360" aria-label="Video caption"></textarea>
  <button id="record">Replay &amp; make video</button>
  <div id="result" hidden><button id="share">Share video</button> <a class="light">Save video</a></div>
- <small role="status" id="notice"></small></section><div hidden id="progress">Recording replay · Keep this page open</div>`
+ <small role="status" id="notice"></small></div></section><div hidden id="progress">Recording replay · Keep this page open</div>`
  const q=s=>ui.querySelector(s),panel=q('section'),bar=q('aside'),input=q('textarea'),notice=q('#notice')
  let recording=false,file,caption='',sent=''
  for(const ev of ['keydown','pointerdown','pointerup','dblclick'])root.addEventListener(ev,e=>e.stopPropagation())
  q('h2').textContent='Reply to '+host
  q('#info').textContent='Sent as '+who+' to '+host+'’s private inbox.'
- function sync(){bar.hidden=recording||!panel.hidden||step!==3||busy}
+ const slides=data.slides||[],album=q('#album'),frame=q('#album img'),photos=q('#photos')
+ let pos=0,albumTimer,playing=true,start,recordedSlide
+ q('#reply').hidden=!id
+ photos.hidden=!slides.length
+ q('footer').hidden=slides.length<2
+ function schedule(){
+  clearTimeout(albumTimer)
+  if(playing&&slides.length>1&&!album.hidden)albumTimer=setTimeout(()=>show(pos+1),4000)
+ }
+ function show(i){
+  pos=(i+slides.length)%slides.length
+  frame.src=slides[pos];frame.alt='Photo '+(pos+1)
+  q('header span').textContent=(pos+1)+' / '+slides.length
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)frame.animate([{opacity:.25,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:350})
+  schedule()
+ }
+ photos.onclick=()=>{
+  album.hidden=false;sync();show(0);q('#back').focus()
+  if(enabled&&music.paused)music.play().catch(()=>{})
+ }
+ q('#back').onclick=()=>{album.hidden=true;clearTimeout(albumTimer);frame.removeAttribute('src');sync();photos.focus()}
+ q('footer button').onclick=()=>show(pos-1)
+ q('footer button:last-child').onclick=()=>show(pos+1)
+ q('#play').onclick=()=>{playing=!playing;q('#play').textContent=playing?'Pause':'Play';schedule()}
+ frame.onpointerdown=e=>{start=e.clientX;frame.setPointerCapture(e.pointerId);clearTimeout(albumTimer)}
+ frame.onpointerup=e=>{const dx=e.clientX-start;if(Math.abs(dx)>32)show(pos-Math.sign(dx));else schedule()}
+ frame.onpointercancel=schedule
+ album.onkeydown=e=>{
+  if(e.key==='Escape')q('#back').click()
+  if(e.key==='ArrowRight')show(pos+1)
+  if(e.key==='ArrowLeft')show(pos-1)
+ }
+ function sync(){bar.hidden=!album.hidden||recording||!panel.hidden||step!==3||busy}
  new MutationObserver(sync).observe(body,{attributes:true,attributeFilter:['class']})
  sync()
- q('#reply').onclick=()=>{panel.hidden=false;sync();input.focus()}
- q('#video').onclick=()=>{panel.hidden=false;sync();q('#record').focus()}
+ q('#reply').onclick=()=>{panel.hidden=false;sync();if(!sent)input.focus()}
+
  q('#close').onclick=()=>{panel.hidden=true;sync()}
- input.oninput=()=>{q('#result').hidden=true;q('#send').disabled=!!sent&&input.value.trim()===sent}
+ q('#caption').oninput=()=>{q('#result').hidden=true}
+ input.oninput=()=>{q('#send').disabled=!!sent&&input.value.trim()===sent}
  q('#send').onclick=async()=>{
   const message=input.value.trim()
   if(!message){input.focus();return}
@@ -42,7 +83,7 @@
   try{
    const res=await fetch('/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,message})})
    if(!res.ok)throw Error((await res.json()).error)
-   sent=message;q('#sent').textContent='Reply sent to '+host+'.'
+   sent=message;q('#video').hidden=false;q('#result').hidden=true;q('#caption').value=sent;notice.textContent='';input.blur();q('#sent').textContent='Reply sent to '+host+'.'
   }catch(e){q('#sent').textContent=e.message}
   finally{q('#send').disabled=sent===input.value.trim()}
  }
@@ -58,9 +99,9 @@
   g.fillStyle='white';g.textAlign='center';lines.forEach((s,i)=>g.fillText(s,360,top+26+i*36))
  }
  q('#record').onclick=async()=>{
-  if(recording||busy||step!==3)return
+  if(!sent||recording||busy||step!==3)return
   if(!window.MediaRecorder||!gpu||!HTMLCanvasElement.prototype.captureStream){notice.textContent='Video recording needs a browser with WebGL and MediaRecorder.';return}
-  recording=true;caption=input.value.trim();panel.hidden=true;sync();q('#result').hidden=true
+  recording=true;caption=q('#caption').value.trim();panel.hidden=true;sync();q('#result').hidden=true
   q('#progress').hidden=false;notice.textContent=''
   const out=document.createElement('canvas');out.width=720;out.height=1280
   const g=out.getContext('2d'),mirror=document.createElement('video'),clip=document.createElement('video')
@@ -95,6 +136,7 @@
     }
     if(!opening){
      g.fillStyle='rgba(0,0,0,'+(Number(blackout.style.opacity)||0)+')';g.fillRect(0,0,720,1280)
+     if(recordedSlide){g.fillStyle='#101217';g.fillRect(0,0,720,1280);g.drawImage(recordedSlide,24,170,672,840)}
      if(step===3)subtitles(g,caption)
     }
     frame=requestAnimationFrame(draw)
@@ -106,6 +148,9 @@
    clip.pause();firstNameShown=false;reset();clearTimeout(timer)
    if(enabled){music.currentTime=0;sound(1)}
    opening=false;clip.remove();await delay(550);await showName();await delay(950);await advance(true);await delay(2100);await advance(true);await delay(4600)
+   for(const src of slides){
+    const im=new Image();im.src=src;await im.decode();recordedSlide=im;await delay(2500)
+   }
    recorder.stop();await done
    if(!parts.length)throw Error('No frames recorded. Try again.')
    file=new File(parts,['New-Year.'+(type.includes('mp4')?'mp4':'webm')],{type:type.split(';')[0]})
@@ -121,7 +166,7 @@
    for(const s of [mirror.srcObject,output])s?.getTracks().forEach(t=>t.stop())
    if(enabled)setMusicMix(1)
    events.forEach(k=>window.removeEventListener(k,block,true))
-   recording=false;panel.hidden=false;q('#progress').hidden=true;sync()
+   recordedSlide=null;recording=false;panel.hidden=false;q('#progress').hidden=true;sync()
   }
  }
  q('#share').onclick=async()=>{try{await navigator.share({files:[file],text:caption})}catch(e){if(e.name!=='AbortError')notice.textContent='Save the video and share it from your gallery.'}}
