@@ -104,22 +104,33 @@ export function start3D(o){
   vec2 uv=gl_FragCoord.xy/resolution;
   float f=clamp((level-uv.y)/level,0.,1.);
   vec2 q=wp.xz-vec2(.54,.08)*clock;
-  float detail=1.-smoothstep(.04,.58,length(fwidth(q)));
-  float swell=n(q*vec2(.86,2.4)+vec2(0.,clock*.36));
-  float chop=n(q*vec2(3.2,11.)+vec2(.44,-.74)*clock);
-  float fine=n(q*vec2(9.,29.)+swell*2.+clock*.62);
-  float wave=mix(n(uv*vec2(58.,420.)-vec2(clock*1.3,clock*.4)),swell+.67*chop+.28*fine,detail);
+  // Keep distant ripples below the pixel frequency and break up nearby highlights.
+  float detail=1.-smoothstep(.025,.35,length(fwidth(q)));
+  vec2 p=vec2(uv.x*resolution.x/resolution.y*87.,log(1.+f*5.)*155.);
+  float t=clock;
+  float swell=n(q*vec2(.86,2.4)+vec2(0.,t*.36));
+  float chop=n(p+vec2(1.05,-.7)*t);
+  float fine=n(p*2.13+vec2(-1.4,.85)*t+chop);
+  float wave=chop+.48*fine+.46*swell*detail;
   vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));
-  float fresnel=pow(1.-clamp(dot(N,normalize(cameraPosition-wp)),0.,1.),3.);
-  vec2 r=vec2(uv.x,2.*level-uv.y)+vec2(.018*wave,.014*wave+f*(.16*wave+.27*N.z));
-  r.y=clamp(r.y,level+.001,.998);
-  vec3 reflection=texture2D(mirror,r).rgb;
-  // Long broken streaks beneath the road lamps, sampled from the live bridge.
-  float road=level+32.*projectionMatrix[1][1]/(2.*length(cameraPosition.xz));
-  vec2 lamp=vec2(r.x+.009*wave,road+.007+.021*wave);
+  float grazing=1.-clamp(dot(N,normalize(cameraPosition-wp)),0.,1.);
+  float fresnel=.035+.83*pow(grazing,3.);
+  // Mirror horizon sits at 3% of the texture, leaving room for offscreen sky.
+  float dy=level-uv.y;
+  float width=.001+.014*sqrt(f);
+  vec2 r=vec2(uv.x+width*(wave+.4*chop),.03+dy+(.011+.15*f)*wave+.06*detail*N.z);
+  vec2 blur=vec2(.0007,.001+.016*f);
+  vec3 reflection=texture2D(mirror,r).rgb*.4
+    +.3*(texture2D(mirror,r-blur).rgb+texture2D(mirror,r+blur).rgb);
+  // Follow the projected road, including its perspective across the span.
+  vec3 ray=normalize(wp-cameraPosition);
+  float road=.03+17.5*projectionMatrix[1][1]*ray.z/(-cameraPosition.z*max(.1,dot(ray.xz,normalize(-cameraPosition.xz))));
+  vec2 lamp=vec2(r.x+width*fine,road+.013*wave);
   vec3 lights=texture2D(mirror,lamp).rgb;
-  vec3 base=mix(vec3(.005,.010,.016),vec3(.025,.029,.034),clamp(.42+wave+.7*N.z,0.,1.));
-  vec3 color=base+reflection*(.20+.54*fresnel)+lights*(.09+.53*smoothstep(.03,.63,wave))*(1.-.67*f);
+  lights=max(lights-vec3(.045),vec3(0.));
+  float glint=smoothstep(.10,.59,chop+.68*fine+.18*swell*detail);
+  vec3 base=mix(vec3(.0018,.003,.005),vec3(.012,.016,.021),clamp(.37+wave+.5*N.z,0.,1.));
+  vec3 color=base+reflection*fresnel+lights*glint*1.35*exp(-3.2*f);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
  }`}))
@@ -258,7 +269,12 @@ export function start3D(o){
  boat.visible=water.visible=false
  renderer.autoClear=true;renderer.setRenderTarget(target)
  reflectedCamera.copy(camera);reflectedCamera.position.y=-32
+ // Reflect across y = -29. Move the projection horizon down for the water pass.
+ reflectedCamera.projectionMatrix.elements[9]=.94
+ reflectedCamera.projectionMatrixInverse.copy(reflectedCamera.projectionMatrix).invert()
+ sky.material.uniforms.level.value=.03
  renderer.render(world,reflectedCamera)
+ sky.material.uniforms.level.value=level
  boat.visible=water.visible=true
  renderer.setRenderTarget(null);renderer.render(world,camera)
  renderer.autoClear=false;renderer.clearDepth()

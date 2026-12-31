@@ -2,7 +2,7 @@
 const msg=document.getElementById('msg'),id=new URLSearchParams(location.search).get('id')
 const preview=new URLSearchParams(location.search).get('preview')
 try{
- const shell=fetch('index.html?v=river6').then(r=>r.ok?r.text():null).catch(()=>null)
+ const shell=fetch('index.html?v=river7').then(r=>r.ok?r.text():null).catch(()=>null)
  let d
  if(preview){
   if(!window.opener?.readPreview)throw Error('Preview expired. Open Preview card again in the studio.')
