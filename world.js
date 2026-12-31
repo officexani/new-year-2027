@@ -83,7 +83,7 @@ export function start3D(o){
  // Project a logarithmic grid onto the river. Most vertices stay near the boat.
  const reflectedCamera=new T.PerspectiveCamera()
  const water=new T.Mesh(new T.PlaneGeometry(2,2,164,144),new T.ShaderMaterial({
- uniforms:{mirror:{value:target.texture},clock:{value:0},zoom:{value:1},level:{value:.5},resolution:{value:new T.Vector2()}},
+ uniforms:{mirror:{value:target.texture},current:{value:0},clock:{value:0},zoom:{value:1},level:{value:.5},resolution:{value:new T.Vector2()}},
  vertexShader:`uniform float clock;varying vec3 wp;
  void main(){
   float d=.42*exp(8.14*uv.y);
@@ -97,7 +97,7 @@ export function start3D(o){
   wp.y=-29.+h*(1.-smoothstep(9.,65.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`,
- fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level,zoom;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
+ fragmentShader:`uniform mat4 projectionMatrix;uniform float clock,level,zoom,current;uniform vec2 resolution;uniform sampler2D mirror;varying vec3 wp;
  float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
  float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y)-.5;}
  void main(){
@@ -107,12 +107,16 @@ export function start3D(o){
   // Keep distant ripples below the pixel frequency and break up nearby highlights.
   float detail=1.-smoothstep(.025,.35,length(fwidth(q)));
   vec2 p=vec2((uv.x-.5)*resolution.x/(resolution.y*zoom)*87.,log(1.+f*5./zoom)*155.);
+  // Carry broad crests and fine ripples together. The distant bank stays calmer.
+  float travel=current*mix(.48,4.65,smoothstep(.0,.8,f/zoom));
+  p.x-=travel;
   float t=clock;
-  p.x-=clock*1.55;
-  float swell=n(q*vec2(.86,2.4)+vec2(0.,t*.36));
-  float chop=n(p+vec2(.18,-.32)*t);
-  float fine=n(p*2.13+vec2(-.36,.38)*t+chop);
-  float wave=chop+.48*fine+.46*swell*detail;
+  float swell=n(p*vec2(.135,.108)+vec2(0.,.25*t));
+  p.y+=1.24*swell;
+  float chop=n(p*vec2(.68,.84)+vec2(0.,-.32*t));
+  float fine=n(p*vec2(1.65,1.93)+vec2(.16,.38)*t+chop);
+  float ridge=n(p*vec2(.235,.62)+vec2(0.,.12*t));
+  float wave=.84*chop+.42*fine+.38*ridge+.24*swell;
   vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));
   float grazing=1.-clamp(dot(N,normalize(cameraPosition-wp)),0.,1.);
   float fresnel=.035+.83*pow(grazing,3.);
@@ -133,6 +137,8 @@ export function start3D(o){
   lights=max(lights-vec3(.045),vec3(0.));
   float glint=smoothstep(.10,.59,chop+.68*fine+.18*swell*detail);
   vec3 base=mix(vec3(.0018,.003,.005),vec3(.012,.016,.021),clamp(.37+wave+.5*N.z,0.,1.));
+  float foam=smoothstep(.20,.53,ridge+.33*chop+.12*fine)*smoothstep(.04,.42,f);
+  base+=vec3(.022,.026,.031)*foam;
   vec3 color=base+reflection*fresnel+lights*glint*mix(.52,1.35,shore)*exp(-3.2*f);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
@@ -210,7 +216,7 @@ export function start3D(o){
  }
  }
  const card=makeLetter(T,o)
- let push=0
+ let push=0,currentTime=0
  function pose(){
  const ease=push*push*(3-2*push)
  // Optical zoom about a fixed horizon. Never translate the observer through the waves.
@@ -268,7 +274,9 @@ export function start3D(o){
  for(let j=-1;j<=1;j++)burst(W*(center+j*.16),H*(.078+.074*Math.abs(j)+Math.random()*.052),1000+(j+1)*172,j*97)
  }
  animateFire(now)
- water.material.uniforms.clock.value=time*.38
+ if(!o.still)currentTime+=Math.min(elapsed,.25)
+ water.material.uniforms.current.value=currentTime
+ water.material.uniforms.clock.value=currentTime*.38
  boat.visible=water.visible=false
  renderer.autoClear=true;renderer.setRenderTarget(target)
  reflectedCamera.copy(camera);reflectedCamera.position.y=-32
