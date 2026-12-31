@@ -108,18 +108,21 @@ export function start3D(o){
   float detail=1.-smoothstep(.025,.35,length(fwidth(q)));
   vec2 p=vec2((uv.x-.5)*resolution.x/(resolution.y*zoom)*87.,log(1.+f*5./zoom)*155.);
   float t=clock;
+  p.x-=clock*1.55;
   float swell=n(q*vec2(.86,2.4)+vec2(0.,t*.36));
-  float chop=n(p+vec2(1.05,-.7)*t);
-  float fine=n(p*2.13+vec2(-1.4,.85)*t+chop);
+  float chop=n(p+vec2(.18,-.32)*t);
+  float fine=n(p*2.13+vec2(-.36,.38)*t+chop);
   float wave=chop+.48*fine+.46*swell*detail;
   vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));
   float grazing=1.-clamp(dot(N,normalize(cameraPosition-wp)),0.,1.);
   float fresnel=.035+.83*pow(grazing,3.);
   // Mirror horizon sits at 3% of the texture, leaving room for offscreen sky.
   float dy=level-uv.y;
-  float width=.001+.014*sqrt(f);
-  vec2 r=vec2(uv.x+width*(wave+.4*chop),.03+dy+(.011+.15*f)*wave+.06*detail*N.z);
-  vec2 blur=vec2(.0007,.001+.016*f);
+  // At grazing angles the far bank should resolve into short, shallow ripples.
+  float shore=smoothstep(.0,.30,f);
+  float width=(.001+.014*sqrt(f))*mix(.32,1.,shore);
+  vec2 r=vec2(uv.x+width*(wave+.4*chop),.03+dy+mix(.002,.011+.15*f,shore)*wave+.06*detail*N.z*shore);
+  vec2 blur=vec2(.0007,.0006+.016*f);
   vec3 reflection=texture2D(mirror,r).rgb*.4
     +.3*(texture2D(mirror,r-blur).rgb+texture2D(mirror,r+blur).rgb);
   // Follow the projected road, including its perspective across the span.
@@ -130,7 +133,7 @@ export function start3D(o){
   lights=max(lights-vec3(.045),vec3(0.));
   float glint=smoothstep(.10,.59,chop+.68*fine+.18*swell*detail);
   vec3 base=mix(vec3(.0018,.003,.005),vec3(.012,.016,.021),clamp(.37+wave+.5*N.z,0.,1.));
-  vec3 color=base+reflection*fresnel+lights*glint*1.35*exp(-3.2*f);
+  vec3 color=base+reflection*fresnel+lights*glint*mix(.52,1.35,shore)*exp(-3.2*f);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
  }`}))
