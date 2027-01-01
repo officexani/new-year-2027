@@ -30,7 +30,61 @@ try{
  const elapsed=performance.now()
  const html=res.replace('/*payload*/{}','window.__cardPayload').replace('showRing .16s .35s','showRing .16s '+Math.max(-.16,.35-elapsed/1000)+'s')
  document.open();document.write(html);document.close()
+ if(!preview){
+  const note=document.createElement('div')
+  note.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483647;width:max-content;max-width:80vw;text-align:center;padding:7px 13px;background:#101719dc;color:white;border-radius:14px;font:12px/1.4 system-ui;pointer-events:none'
+  note.textContent='The sender can see your device model, visit time and viewing progress.'
+  document.body.append(note)
+  setTimeout(()=>note.remove(),6500)
+  const ua=navigator.userAgent
+  const platform=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'Unknown'
+  const browser=/Instagram/.test(ua)?'Instagram':/FBAV|FBAN/.test(ua)?'Facebook':/SamsungBrowser/.test(ua)?'Samsung Internet':/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/; wv/.test(ua)?'WebView':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Browser'
+  let model=ua.match(/Android[^;)]*;\s*(?:[^;)]*;\s*)?([^;()]+?)\s+Build\//i)?.[1]||''
+  const photos=new Set()
+  let times=[],sid,seq,elapsed,started,stageNo,opens,previous=-1,away=0
+  function begin(){
+   times=[];sid=crypto.randomUUID();seq=elapsed=stageNo=opens=0;photos.clear();previous=-1;started=performance.now()
+  }
+  function ping(state='visible'){
+   if(!sid||!started)return
+   const seconds=Math.round((elapsed+performance.now()-started)/1000)
+   const device=[platform,model==='K'?'':model,browser].filter(Boolean).join(' / ')
+   const payload=JSON.stringify({id,sid,seq:++seq,state,stage:stageNo,seconds,device,seen:photos.size,total:data.slides.length,opens,times})
+   fetch('/visit',{method:'POST',body:payload,keepalive:true}).catch(()=>{})
+  }
+  function tick(force=false){
+   if(document.hidden||!started)return
+   const n=document.body.classList.contains('read')&&!document.body.classList.contains('busy')?3:document.body.classList.contains('out')?2:document.body.classList.contains('intro-done')?1:0
+   if(n===3&&previous!==3){
+    opens++;times.push(Date.now());if(times.length>25)times.shift()
+   }
+   const changed=n!==previous
+   previous=n;stageNo=Math.max(n,stageNo)
+   if(force||changed)ping()
+  }
+  window.photoShown=i=>{
+   if(document.hidden||!started||photos.has(i))return
+   photos.add(i);stageNo=4;ping()
+  }
+  function hide(state){
+   if(!started)return
+   ping(state);elapsed+=performance.now()-started;started=0;away=Date.now()
+  }
+  function resume(){
+   if(document.hidden||started)return
+   if(!sid||Date.now()-away>60000)begin()
+   else started=performance.now()
+   tick(true);window.albumVisible?.()
+  }
+  new MutationObserver(()=>tick()).observe(document.body,{attributes:true,attributeFilter:['class']})
+  document.addEventListener('visibilitychange',()=>document.hidden?hide('hidden'):resume())
+  addEventListener('pagehide',()=>hide('left'))
+  addEventListener('pageshow',resume)
+  resume()
+  setInterval(()=>tick(true),20000)
+  if(platform==='Android')navigator.userAgentData?.getHighEntropyValues?.(['model']).then(x=>{if(x.model){model=x.model;ping()}}).catch(()=>{})
+ }
  if(preview)document.title='Preview · '+data.name
- if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=9';document.body.append(script)}
+ if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=10';document.body.append(script)}
 }catch(e){msg.className='';msg.textContent=e.code==='permission-denied'?'This greeting is unavailable.':e.message}
 </script></html>

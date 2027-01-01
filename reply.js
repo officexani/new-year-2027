@@ -121,7 +121,12 @@
   updateLabels();updateCounter()
   return Promise.all(pending)
  }
+ window.albumVisible=trackPhoto
+ function trackPhoto(){
+  if(ready&&!album.hidden&&!recording&&frames[2].firstElementChild.classList.contains('loaded'))window.photoShown?.(pos)
+ }
  function schedule(){
+  trackPhoto()
   clearTimeout(albumTimer)
   if(playing&&ready&&slides.length>1&&!album.hidden&&!moving&&!drag&&!document.hidden)albumTimer=setTimeout(()=>move(1),SLIDE_HOLD)
  }
@@ -148,7 +153,7 @@
    else{edge=frames.pop();frames.unshift(edge);train.prepend(edge)}
    offset(0)
    const waiting=loadFrame(edge,index(pos+dir*2))
-   updateLabels();updateCounter()
+   updateLabels();updateCounter();trackPhoto()
    // Do not permit another swipe until the new adjacent frame is ready.
    await waiting
    if(turn!==generation||album.hidden)return

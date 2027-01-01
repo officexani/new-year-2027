@@ -27,7 +27,7 @@ button:active{transform:translateY(2px);box-shadow:none}
 a{color:#215844;font-weight:600;font-size:14px}
 #front small{display:block;font-size:13px;color:#63766b;margin:4px 0 18px}
 input:focus,textarea:focus{outline:2px solid #b48b43}
-nav{display:flex;gap:5px;margin:22px 0}nav button{flex:1;padding:10px 1px;margin:0;font-size:clamp(12px,3.4vw,14px)}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin:22px 0}nav button{flex:1;padding:10px 1px;margin:0;font-size:clamp(12px,3.4vw,14px)}
 article h3{font:bold 24px Georgia}
 #status:not(:empty){padding:12px;background:#fff5cf;border-radius:12px}
 #list input{min-width:0}#list article{overflow-wrap:anywhere}
@@ -69,7 +69,7 @@ article h3{font:bold 24px Georgia}
 <div class=settingsbar><div class=eyebrow>NEW YEAR　✦　2027</div></div>
 <div class=settingsbar><h1>Card studio</h1><span class=pill id=connectionLabel>Google</span></div>
 <div id=connected></div>
-<nav><button>1. Guests</button><button>2. Cards</button><button>3. QR tags</button><button id=replyTab>Replies</button></nav>
+<nav><button>1. Guests</button><button>2. Cards</button><button>3. QR tags</button><button id=replyTab>Replies</button><button id=activityTab>Activity</button></nav>
 <section id=settings class=stage><h2>Who’s on your list?</h2>
 <label>Default sender for cards with a blank From field<input id=host value=Aniruddha maxlength=36></label>
 <label>Default greeting for new cards<textarea id=defaultNote rows=3 maxlength=180></textarea></label>
@@ -88,7 +88,13 @@ article h3{font:bold 24px Georgia}
 <details id=mediaHelp hidden><button id=export>Export website ZIP</button></details>
 <label>PDF layout<select id=layout><option value="pages">14 A4 pages · spread guests evenly</option><option value="a4">A4 · 12 tags per sheet</option><option value="fourteen">A4 · 14 tags per sheet</option></select></label>
 <p class=small-note id=pdfInfo></p><button id=tags>Create all QR tags &amp; download PDF</button><button id=pdfAgain hidden>Download PDF again</button><button hidden id=downloadTags>Download all PNGs</button><button hidden id=print>Print all tags</button>
-<div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><p role=status id=status></p></main>
+<div id=links></div></section><section class=stage hidden><div class=settingsbar><h2>Replies</h2><button id=checkReplies>Refresh</button></div><p class=small-note>Names come from the card link. Anyone with a forwarded link can reply under that name. Showing the latest 500 replies.</p><div id=inbox></div></section><section class=stage hidden id=activityPage>
+<style>#visits article{padding:16px 0;border-bottom:1px solid #8885}#visits article>*{display:block;margin:4px 0;overflow-wrap:anywhere}#visits small{opacity:.8}#visits summary{cursor:pointer}#visitFilter{max-width:100%}</style>
+<div class=settingsbar><h2>Card activity</h2><button id=refreshVisits>Refresh</button></div>
+<p class=small-note>Times in India (IST). A visit is a page load or a return after a minute away. Names identify cards. Shared links can be opened by anyone. Device models depend on the browser.</p>
+<label>Filter by recipient<select id=visitFilter><option value="">All cards</option></select></label>
+<p class=small-note>Latest 500 visits within 90 days. Reached the end means the message and all album photos appeared on screen. Times are estimates. Closing a tab and switching apps can look the same.</p>
+<div id=visits aria-live=polite></div></section><p role=status id=status></p></main>
 <div id=sheet></div>
 <script src="slides.js?v=100photos4"></script><script src=qr.js></script><script src=jszip.min.js></script><script src=template.js></script>
 <script>
@@ -345,6 +351,7 @@ const tabs=[...document.querySelectorAll('nav button')]
 function stage(i){
  if(i===2)updatePdfInfo()
  if(i===1)document.querySelectorAll('.guestDetails').forEach(el=>el.open=false)
+ if(i===4)window.cloudCards.activity()
  if(i===3)window.cloudCards.inbox()
  document.querySelectorAll('.stage').forEach((el,j)=>el.hidden=i!==j)
  tabs.forEach((el,j)=>el.classList.toggle('primary',i===j))
@@ -362,5 +369,5 @@ function openStudio(){
  $('#connected').append(account);stage(0)
 }
 $('#lights').innerHTML='<svg viewBox="0 0 1800 62">'+Array.from({length:6},(_,i)=>'<g transform="translate('+300*i+' -5)"><path d="M0 0Q150 76 300 0" fill="none" stroke="#225142" stroke-width="2"/>'+Array.from({length:8},(_,j)=>{let t=(j+.5)/8;return '<g transform="translate('+300*t+' '+152*t*(1-t)+') rotate('+(t-.5)*60+')"><rect x="-3" width="6" height="7" fill="#225142"/><ellipse cy="12" rx="5" ry="8" fill="'+['#de543d','#efb342','#37866b','#efb342'][j%4]+'"/></g>'}).join('')+'</g>').join('')+'</svg>'
-</script><script src="studio-cloud.js?v=100photos3"></script></html>
+</script><script src="studio-cloud.js?v=visits1"></script></html>
 

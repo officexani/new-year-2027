@@ -22,6 +22,19 @@ export default {
    const id=url.searchParams.get('id')
    return validId(id)?room('card:'+id).fetch('https://room/read'):error('Invalid card')
   }
+  if(path==='/visit'){
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||Number(req.headers.get('Content-Length'))>2048)return error('Invalid visit',403)
+   const v=await req.json().catch(()=>null)
+   if(!validId(v?.id)||!validId(v.sid)||!['visible','hidden','left'].includes(v.state)||
+    ![v.seq,v.seconds,v.stage,v.seen,v.total,v.opens].every(x=>Number.isInteger(x)&&x>=0&&x<=10000000)||v.stage>4||v.seen>v.total||v.total>100)return error('Invalid visit')
+   const lookup=await room('card:'+v.id).fetch('https://room/identify',{method:'POST',body:JSON.stringify({action:'identify'})})
+   if(!lookup.ok)return lookup
+   const {owner,name}=await lookup.json()
+   const device=String(v.device||'Unknown').replace(/[^a-z0-9 ._()+\/-]/gi,'').slice(0,85)
+   const times=Array.isArray(v.times)?v.times.slice(-25).filter(x=>Number.isSafeInteger(x)&&Math.abs(Date.now()-x)<86400000):[]
+   const info={device,times,state:v.state,stage:v.stage,seconds:v.seconds,seen:v.seen,total:v.total,opens:v.opens}
+   return room('draft:'+owner).fetch('https://room/activity',{method:'POST',body:JSON.stringify({owner,action:'visit',id:v.id,name,sid:v.sid,seq:v.seq,info})})
+  }
   if(path==='/reply'){
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||Number(req.headers.get('Content-Length'))>4096)return error('Invalid request',403)
    const data=await req.json().catch(()=>null)
@@ -50,7 +63,7 @@ export default {
    return room('media:'+owner+':'+d.id).fetch('https://room/write',{method:'POST',body:JSON.stringify(body)})
   }
   const card=['publish','unpublish','updateMedia'].includes(d?.action)
-  if(card?!validId(d.id):!['load','save','inbox'].includes(d?.action))return error('Unknown request')
+  if(card?!validId(d.id):!['load','save','inbox','activity'].includes(d?.action))return error('Unknown request')
   if(d.action==='save'&&(!Array.isArray(d.project?.cards)||!d.project.cards.every(c=>validId(c.id)&&typeof c.name==='string'&&typeof c.message==='string')))return error('Invalid draft')
   if(d.action==='publish'||d.action==='updateMedia'){
    const v=d.card
@@ -100,6 +113,20 @@ export class Room{
    return reply({owner:meta.owner,name})
   }
   if(meta.owner&&meta.owner!==d.owner)return error('This card belongs to a different account.',403)
+  if(d.action==='visit'||d.action==='activity'){
+   const now=Date.now()
+   this.sql.exec('CREATE TABLE IF NOT EXISTS visits (sid TEXT PRIMARY KEY, card TEXT, name TEXT, started INTEGER, stamp INTEGER, seq INTEGER, info TEXT)')
+   this.sql.exec('DELETE FROM visits WHERE stamp<?',now-90*86400000)
+   if(d.action==='activity'){
+    const rows=this.sql.exec('SELECT card,name,started,stamp,info FROM visits ORDER BY started DESC LIMIT 500').toArray().map(({info,...r})=>({...r,...JSON.parse(info)}))
+    return reply({rows,now})
+   }
+   const key=d.id+':'+d.sid
+   if(d.seq===1&&this.sql.exec('SELECT count(*) n FROM visits WHERE card=? AND started>?',d.id,now-60000).toArray()[0].n>=40)return error('Busy',429)
+   this.sql.exec('INSERT INTO visits VALUES(?,?,?,?,?,?,?) ON CONFLICT(sid) DO UPDATE SET stamp=excluded.stamp,seq=excluded.seq,info=excluded.info WHERE excluded.seq>visits.seq',key,d.id,d.name,now,now,d.seq,JSON.stringify(d.info))
+   this.sql.exec('DELETE FROM visits WHERE sid IN (SELECT sid FROM visits ORDER BY started DESC LIMIT -1 OFFSET 500)')
+   return reply({ok:true})
+  }
   if(['receive','inbox'].includes(d.action)){
    this.sql.exec('CREATE TABLE IF NOT EXISTS replies (n INTEGER PRIMARY KEY, card TEXT, name TEXT, message TEXT, stamp INTEGER)')
    if(d.action==='inbox')return reply({rows:this.sql.exec('SELECT card,name,message,stamp FROM replies ORDER BY n DESC LIMIT 500').toArray()})

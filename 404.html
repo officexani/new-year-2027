@@ -15,7 +15,7 @@ else if(path==='setup'||path==='studio')location.replace(app+'/setup')
 else if(path&&!path.includes('/')&&!path.includes('.')){
  const frame=document.createElement('iframe')
  frame.title='New Year greeting'
- frame.allow='autoplay; fullscreen; web-share; accelerometer; gyroscope'
+ frame.allow='autoplay; fullscreen; web-share; accelerometer; gyroscope; ch-ua-model'
  frame.src=path==='demo'?app+'/':app+'/view?guest='+encodeURIComponent(decodeURIComponent(path))
  document.body.replaceChildren(frame)
 }else document.body.textContent='This greeting is unavailable.'

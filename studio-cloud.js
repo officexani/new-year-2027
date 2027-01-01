@@ -115,6 +115,53 @@ const api=window.cloudCards={authorized:false,hydrate,
  textChanged(d){
   if(d.liveUrl){liveUpdates.set(d,new Set(['text']));note(d,'Updating this link…')}
  },
+ async activity(){
+  const panel=$('#visits'),filter=$('#visitFilter')
+  try{
+   const {rows,now}=await request('activity')
+   const known=new Map(cards.filter(c=>c.liveUrl).map(c=>[c.id,c.name]))
+   const visited=new Set(rows.map(r=>r.card))
+   const missing=[...known].filter(([id])=>!visited.has(id)).map(([,n])=>n)
+   const key=filter.value
+   filter.replaceChildren(new Option('All cards',''),...Array.from(known,([id,n])=>new Option(n,id)))
+   filter.value=key
+   const fmt=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
+   function draw(){
+    const list=rows.filter(r=>!filter.value||r.card===filter.value)
+    panel.replaceChildren()
+    function line(parent,tag,text){
+     const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+    }
+    const complete=r=>r.stage>=3&&r.seen===r.total
+    line(panel,'h3',list.length+(list.length===1?' visit · ':' visits · ')+list.filter(complete).length+' reached the end')
+    if(!filter.value&&missing.length){
+     const box=line(panel,'details','')
+     line(box,'summary',missing.length+' cards with no recorded visit')
+     line(box,'p',missing.join(', '))
+    }
+    if(!list.length)line(panel,'p','No visits recorded yet.')
+    const counts=new Map()
+    for(const r of [...list].reverse()){r.number=(counts.get(r.card)||0)+1;counts.set(r.card,r.number)}
+    for(const r of list){
+     const box=line(panel,'article','')
+     line(box,'h3',(known.get(r.card)||r.name)+' · Visit '+r.number)
+     line(box,'strong',r.device)
+     const status=r.state==='hidden'?'Hidden or closed':r.state==='left'?'Left':now-r.stamp>50000?'Inactive':'Recently visible'
+     const phase=['Intro','Envelope','Cover','Message','Slideshow'][r.stage]
+     line(box,'p',(complete(r)?'Reached the end':'Reached '+phase)+(r.total?' · '+r.seen+'/'+r.total+' photos shown':'')+(r.opens>1?' · Message shown '+r.opens+' times':''))
+     line(box,'p',status+' · '+Math.floor(r.seconds/60)+'m '+r.seconds%60+'s visible')
+     line(box,'small','Opened '+fmt(r.started)+' IST')
+     if(r.times?.length>1){
+      const history=line(box,'details','')
+      line(history,'summary','Message viewing times (IST)')
+      for(const t of r.times)line(history,'p',fmt(t))
+     }
+     line(box,'small','Last seen '+fmt(r.stamp)+' IST')
+    }
+   }
+   filter.onchange=draw;draw()
+  }catch(e){panel.textContent=e.message}
+ },
  async inbox(){
   const panel=$('#inbox')
   try{
@@ -172,6 +219,7 @@ async function signedIn(r){
  api.authorized=true;login.hidden=true;logout.hidden=save.hidden=false
  $('#connectionLabel').textContent='Google connected'
  openStudio();refreshCardLinks();api.inbox()
+ $('#refreshVisits').onclick=()=>api.activity()
  $('#checkReplies').onclick=()=>api.inbox()
  report(project?'Your saved cards are ready.':'Changes save automatically to Cloudflare.')
  }catch(e){report(e.message)}
