@@ -2,6 +2,100 @@
 const status=$('#cloudStatus'),save=$('#saveCloud'),logout=$('#logout'),login=$('#login')
 let token='',revision=0,dirty=false,busy=false,timer,sequence=0,photoQueue=false
 function report(text){status.textContent=text}
+async function statusCard(row,fullName){
+ const modal=document.createElement('dialog')
+ modal.style.cssText='padding:14px;border:0;border-radius:20px;background:#fff9ef;color:#192d31;width:min(390px,94vw);max-height:95dvh;box-sizing:border-box;overflow:auto'
+ modal.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between"><strong>WhatsApp Status</strong><button type="button" data-close>Close</button></div>
+ <canvas width="1080" height="1920" style="display:block;margin:12px auto;width:min(100%,32vh);height:auto;border-radius:10px"></canvas>
+ <label>Show name<select style="width:100%"></select></label>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button data-save>Save PNG</button><button class="primary" data-share>Share image</button></div>
+ <small style="display:block;margin-top:10px" role="status"></small>`
+ document.body.append(modal)
+ const get=s=>modal.querySelector(s),canvas=get('canvas'),g=canvas.getContext('2d'),choice=get('select'),share=get('[data-share]'),save=get('[data-save]'),hint=get('small')
+ choice.add(new Option(row.name,row.name))
+ if(fullName&&fullName!==row.name)choice.add(new Option(fullName,fullName))
+ choice.add(new Option('Anonymous',''))
+ get('[data-close]').onclick=()=>modal.close()
+ modal.onclose=()=>{canvas.width=0;modal.remove()}
+ modal.showModal()
+ let file,version=0
+ const split=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+ function wrap(text){
+  const lines=[]
+  for(const para of text.split('\n')){
+   let line=''
+   for(const word of para.split(/\s+/)){
+    const next=line?line+' '+word:word
+    if(g.measureText(next).width<=778){line=next;continue}
+    if(line)lines.push(line)
+    line=''
+    for(const part of split.segment(word)){
+     if(g.measureText(line+part.segment).width>778){lines.push(line);line=''}
+     line+=part.segment
+    }
+   }
+   lines.push(line)
+  }
+  return lines
+ }
+ function draw(){
+  const rev=++version
+  save.disabled=share.disabled=true;hint.textContent='Preparing image…'
+  let seed=2027
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  const gold='#f6c978',ink='#162d36',cream='#fff7e7'
+  const sky=g.createLinearGradient(0,0,0,1920)
+  sky.addColorStop(0,'#081328');sky.addColorStop(.6,'#12414a');sky.addColorStop(1,'#06152a')
+  g.fillStyle=sky;g.fillRect(0,0,1080,1920)
+  function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  for(let i=0;i<400;i++)dot(rand()*1080,rand()*1920,rand()*2.5,gold+'88')
+  for(const [x,y,r,color] of [[78,195,315,gold],[1004,350,251,'#fc9475'],[868,135,120,gold],[1070,1660,330,gold],[60,1740,270,'#f9977e']]){
+   for(let j=0;j<46;j++){
+    const a=j*6.283/46,l=r*(.48+rand()*.52)
+    for(let k=1;k<=22;k++){
+     const t=k/22
+     dot(x+l*t*Math.cos(a),y+l*t*Math.sin(a)+t*t*r*.21,1+t*2.4,color+(k%3?'ae':'ff'))
+    }
+   }
+  }
+  function label(text,y,size,font,color,max=800){
+   g.textAlign='center';g.textBaseline='middle';g.font=size+'px '+font;g.fillStyle=color;g.fillText(text,540,y,max)
+  }
+  label('N E W   Y E A R    •    2 0 2 7',251,34,'Arial',gold)
+  label('A little note back',352,78,'Georgia',cream)
+  g.shadowColor='#0006';g.shadowBlur=40;g.shadowOffsetY=22
+  g.fillStyle=cream;g.beginPath();g.roundRect(72,468,936,1018,40);g.fill()
+  g.shadowBlur=g.shadowOffsetY=0;g.strokeStyle='#cfaa6f';g.lineWidth=2
+  g.beginPath();g.roundRect(90,486,900,982,30);g.stroke()
+  label('“',624,190,'Georgia','#b97936')
+  const text=row.message.trim().replace(/\r/g,'').replace(/\n{3,}/g,'\n\n')
+  let size=80,lines
+  for(;size>=26;size-=2){
+   g.font=size+'px Georgia, serif';lines=wrap(text)
+   if(lines.length*size*1.39<=670)break
+  }
+  if(size<26){size=32;g.font='32px Georgia, serif';lines=wrap(text.replace(/\s+/g,' '))}
+  const dy=Math.min(size*1.39,670/lines.length)
+  lines.forEach((line,i)=>label(line,952+(i-(lines.length-1)/2)*dy,size,'Georgia, serif',ink,785))
+  g.fillStyle='#cfaa6f';g.fillRect(435,1316,210,2)
+  label(choice.value||'A friend',1392,60,'Georgia',ink,790)
+  label('✦',1615,62,'serif',gold)
+  canvas.toBlob(blob=>{
+   if(!modal.open||version!==rev)return
+   if(!blob){hint.textContent='Image export failed. Reopen the preview to retry.';return}
+   file=new File([blob],'New-Year-Reply-'+row.stamp+'.png',{type:'image/png'})
+   save.disabled=false
+   const can=!!navigator.canShare?.({files:[file]})
+   share.hidden=!can;share.disabled=!can
+   hint.textContent=can?'Choose WhatsApp, then My status.':'Save the image, then add it to your WhatsApp status.'
+  },'image/png')
+ }
+ save.onclick=()=>download(file,file.name)
+ share.onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')hint.textContent='Save the PNG and add it to your status from WhatsApp.'}}
+ choice.onchange=draw
+ draw()
+}
+
 async function request(action,fields={}){
  const res=await fetch('/manage',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...fields})})
  const data=await res.json().catch(()=>null)
@@ -180,7 +274,10 @@ const api=window.cloudCards={authorized:false,hydrate,
     const stamp=document.createElement('small'),msg=document.createElement('p')
     stamp.textContent=new Date(row.stamp).toLocaleString()
     msg.textContent=row.message;msg.style.whiteSpace='pre-wrap';msg.style.overflowWrap='anywhere'
-    groups.get(row.card).append(stamp,msg)
+    const open=document.createElement('button')
+    open.textContent='Create status image'
+    open.onclick=()=>statusCard(row,cards.find(c=>c.id===row.card&&first(c.name)===row.name)?.name)
+    groups.get(row.card).append(stamp,msg,open)
    }
   }catch(e){panel.textContent=e.message}
  },
