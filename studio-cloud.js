@@ -2,12 +2,12 @@
 const status=$('#cloudStatus'),save=$('#saveCloud'),logout=$('#logout'),login=$('#login')
 let token='',revision=0,dirty=false,busy=false,timer,sequence=0,photoQueue=false
 function report(text){status.textContent=text}
-async function statusCard(row,fullName){
+async function statusCard(row,fullName,design){
  const modal=document.createElement('dialog')
  modal.style.cssText='padding:14px;border:0;border-radius:20px;background:#fff9ef;color:#192d31;width:min(390px,94vw);max-height:95dvh;box-sizing:border-box;overflow:auto'
  modal.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between"><strong>WhatsApp Status</strong><button type="button" data-close>Close</button></div>
  <canvas width="1440" height="1080" style="display:block;margin:12px auto;width:100%;height:auto;border-radius:10px"></canvas>
- <label>Show name<select style="width:100%"></select></label>
+ <button data-design type="button">Next design</button><label>Show name<select style="width:100%"></select></label>
  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button data-save>Save PNG</button><button class="primary" data-share>Share image</button></div>
  <small style="display:block;margin-top:10px" role="status"></small>`
  document.body.append(modal)
@@ -19,6 +19,11 @@ async function statusCard(row,fullName){
  modal.onclose=()=>{canvas.width=0;modal.remove()}
  modal.showModal()
  let file,version=0
+ const identity=Array.from(row.card+'|'+row.stamp+'|'+row.message).reduce((n,c)=>(n*131+c.codePointAt(0))%2147483647,17)||1
+ const key='reply-design-'+identity
+ let theme=design
+ try{const value=localStorage.getItem(key);if(value!==null&&/^[0-5]$/.test(value))theme=Number(value)}catch{}
+ get('[data-design]').onclick=()=>{theme=(theme+1)%6;try{localStorage.setItem(key,String(theme))}catch{}draw()}
  const split=new Intl.Segmenter(undefined,{granularity:'grapheme'})
  function wrap(text){
   const lines=[]
@@ -41,14 +46,52 @@ async function statusCard(row,fullName){
  function draw(){
   const rev=++version
   save.disabled=share.disabled=true;hint.textContent='Preparing image…'
-  let seed=2027
+  let seed=identity
   const rand=()=>((seed=seed*16807%2147483647)/2147483647)
-  const gold='#f6c978',ink='#162d36',cream='#fff7e7'
-  const sky=g.createLinearGradient(0,0,0,1080)
-  sky.addColorStop(0,'#081328');sky.addColorStop(.6,'#12414a');sky.addColorStop(1,'#06152a')
+  const [top,mid,gold,cream,ink,accent]=[
+   ['#081328','#12414a','#f6c978','#fff7e7','#162d36','#b97936'],
+   ['#561532','#b04157','#ffdc9e','#fff5ed','#5b1835','#ba4758'],
+   ['#171342','#51387a','#fae6ae','#f8f3ff','#302152','#7051a1'],
+   ['#033939','#19745f','#ffdf86','#fffbea','#113d32','#31785e'],
+   ['#113261','#246e9c','#e1f9ff','#f4fcff','#0e3657','#3272a0'],
+   ['#531b15','#ac4424','#ffdc82','#fff6dd','#5b2318','#b44b1d']
+  ][theme]
+  const sky=g.createLinearGradient(rand()*900,0,rand()*900,1080)
+  sky.addColorStop(0,top);sky.addColorStop(.6,mid);sky.addColorStop(1,top)
   g.fillStyle=sky;g.fillRect(0,0,1440,1080)
   function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
-  for(let i=0;i<400;i++)dot(rand()*1440,rand()*1080,rand()*2.5,gold+'88')
+  function petal(x,y,w,h,a,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,a,0,7);g.fill()}
+  for(let i=0;i<330;i++)dot(rand()*1440,rand()*1080,rand()*2.5,gold+'88')
+  for(const edge of [0,1440]){
+   g.save();g.translate(edge,0);if(edge)g.scale(-1,1)
+   for(let i=0;i<14;i++){
+    const x=i<4?50+90*i:rand()*100,y=i<4?35+rand()*110:200+(i-4)*91+rand()*33
+    g.save();g.translate(x,y);g.rotate(rand()*2);const s=.55+rand()*.62;g.scale(s,s)
+    if(theme===1||theme===3){
+     for(let j=0;j<7;j++){
+      g.rotate(6.283/7)
+      petal(0,-35,theme===1?23:11,28,0,theme===1?(j%2?'#ffb5b1':'#ffdad1'):(j%2?'#9bce97':'#6aae8b'))
+     }
+     dot(0,0,13,gold);dot(0,0,6,accent)
+    }else if(theme===2||theme===4){
+     for(let j=0;j<(theme===2?4:6);j++){
+      g.rotate(theme===2?Math.PI/2:Math.PI/3)
+      if(theme===2)petal(0,-23,6,26,0,gold)
+      else{
+       g.strokeStyle=gold;g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(0,46);g.moveTo(-12,38);g.lineTo(0,25);g.lineTo(12,38);g.stroke()
+      }
+     }
+     dot(0,0,6,cream)
+    }else if(theme===5){
+     for(let j=0;j<4;j++){g.rotate(Math.PI/4);g.strokeStyle=gold;g.lineWidth=3;g.strokeRect(-34,-34,68,68)}
+     dot(0,0,20,gold);dot(0,0,12,mid)
+    }
+    g.restore()
+   }
+   g.restore()
+  }
+  if(theme===2){dot(245,100,74,gold);dot(271,77,67,top)}
+  if(theme===0)
   for(const [x,y,r,color] of [[92,129,253,gold],[1330,168,270,'#fc9475'],[1092,70,102,gold],[1410,998,255,gold],[42,984,222,'#f9977e']]){
    for(let j=0;j<46;j++){
     const a=j*6.283/46,l=r*(.48+rand()*.52)
@@ -62,12 +105,12 @@ async function statusCard(row,fullName){
    g.textAlign='center';g.textBaseline='middle';g.font=size+'px '+font;g.fillStyle=color;g.fillText(text,720,y,max)
   }
   label('N E W   Y E A R    •    2 0 2 7',57,30,'Arial',gold)
-  label('A little note back',132,68,'Georgia',cream)
+  label(['A little note back','A heartfelt reply','A note in starlight','A note to keep','A winter wish','A New Year reply'][theme],132,68,'Georgia',cream)
   g.shadowColor='#0006';g.shadowBlur=40;g.shadowOffsetY=22
-  g.fillStyle=cream;g.beginPath();g.roundRect(121,207,1198,787,40);g.fill()
-  g.shadowBlur=g.shadowOffsetY=0;g.strokeStyle='#cfaa6f';g.lineWidth=2
-  g.beginPath();g.roundRect(137,223,1166,755,30);g.stroke()
-  label('“',320,145,'Georgia','#b97936')
+  g.fillStyle=cream;g.beginPath();g.roundRect(121,207,1198,787,[40,88,24,66,12,36][theme]);g.fill()
+  g.shadowBlur=g.shadowOffsetY=0;g.strokeStyle=accent+'99';g.lineWidth=2
+  g.beginPath();g.roundRect(137,223,1166,755,[30,72,12,50,6,24][theme]);g.stroke()
+  label('“',320,145,'Georgia',accent)
   const text=row.message.trim().replace(/\r/g,'').replace(/\n{3,}/g,'\n\n')
   let size=80,lines
   for(;size>=26;size-=2){
@@ -77,7 +120,7 @@ async function statusCard(row,fullName){
   if(size<26){size=32;g.font='32px Georgia, serif';lines=wrap(text.replace(/\s+/g,' '))}
   const dy=Math.min(size*1.39,468/lines.length)
   lines.forEach((line,i)=>label(line,562+(i-(lines.length-1)/2)*dy,size,'Georgia, serif',ink,1048))
-  g.fillStyle='#cfaa6f';g.fillRect(615,837,210,2)
+  g.fillStyle=accent+'99';g.fillRect(615,837,210,2)
   label(choice.value||'A friend',906,55,'Georgia',ink,790)
   label('✦',1038,42,'serif',gold)
   canvas.toBlob(blob=>{
@@ -263,6 +306,7 @@ const api=window.cloudCards={authorized:false,hydrate,
    $('#replyTab').textContent='Replies'+(rows.length?' ('+rows.length+')':'')
    panel.textContent=rows.length?'':'No replies yet.'
    const groups=new Map()
+   let remaining=rows.length
    for(const row of rows){
     if(!groups.has(row.card)){
      const box=document.createElement('article'),heading=document.createElement('h3')
@@ -276,7 +320,8 @@ const api=window.cloudCards={authorized:false,hydrate,
     msg.textContent=row.message;msg.style.whiteSpace='pre-wrap';msg.style.overflowWrap='anywhere'
     const open=document.createElement('button')
     open.textContent='Create status image'
-    open.onclick=()=>statusCard(row,cards.find(c=>c.id===row.card&&first(c.name)===row.name)?.name)
+    const design=--remaining%6
+    open.onclick=()=>statusCard(row,cards.find(c=>c.id===row.card&&first(c.name)===row.name)?.name,design)
     groups.get(row.card).append(stamp,msg,open)
    }
   }catch(e){panel.textContent=e.message}
