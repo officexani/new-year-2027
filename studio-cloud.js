@@ -320,9 +320,23 @@ const api=window.cloudCards={authorized:false,hydrate,
     msg.textContent=row.message;msg.style.whiteSpace='pre-wrap';msg.style.overflowWrap='anywhere'
     const open=document.createElement('button')
     open.textContent='Create status image'
-    const design=--remaining%6
+    const design=((row.replyId||remaining)-1)%6;remaining--
     open.onclick=()=>statusCard(row,cards.find(c=>c.id===row.card&&first(c.name)===row.name)?.name,design)
-    groups.get(row.card).append(stamp,msg,open)
+    const remove=document.createElement('button')
+    remove.type='button';remove.textContent='Delete reply'
+    remove.style.cssText='color:#982d31;background:#ffefeb;margin:6px 0 14px 6px'
+    remove.onclick=async()=>{
+     const name=cards.find(c=>c.id===row.card&&first(c.name)===row.name)?.name||row.name
+     if(!confirm('Permanently delete this reply from '+name+'?\n\n'+row.message+'\n\nThis cannot be undone.'))return
+     remove.disabled=true
+     try{
+      await request('deleteReply',{replyId:row.replyId,cardId:row.card,stamp:row.stamp})
+      await api.inbox()
+     }catch(e){remove.disabled=false;alert('Could not confirm deletion. Refresh Replies to check. '+e.message)}
+    }
+    const item=document.createElement('div')
+    item.append(stamp,msg,open,remove)
+    groups.get(row.card).append(item)
    }
   }catch(e){panel.textContent=e.message}
  },

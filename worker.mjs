@@ -63,7 +63,7 @@ export default {
    return room('media:'+owner+':'+d.id).fetch('https://room/write',{method:'POST',body:JSON.stringify(body)})
   }
   const card=['publish','unpublish','updateMedia'].includes(d?.action)
-  if(card?!validId(d.id):!['load','save','inbox','activity'].includes(d?.action))return error('Unknown request')
+  if(card?!validId(d.id):!['load','save','inbox','activity','deleteReply'].includes(d?.action))return error('Unknown request')
   if(d.action==='save'&&(!Array.isArray(d.project?.cards)||!d.project.cards.every(c=>validId(c.id)&&typeof c.name==='string'&&typeof c.message==='string')))return error('Invalid draft')
   if(d.action==='publish'||d.action==='updateMedia'){
    const v=d.card
@@ -127,9 +127,14 @@ export class Room{
    this.sql.exec('DELETE FROM visits WHERE sid IN (SELECT sid FROM visits ORDER BY started DESC LIMIT -1 OFFSET 500)')
    return reply({ok:true})
   }
-  if(['receive','inbox'].includes(d.action)){
+  if(['receive','inbox','deleteReply'].includes(d.action)){
    this.sql.exec('CREATE TABLE IF NOT EXISTS replies (n INTEGER PRIMARY KEY, card TEXT, name TEXT, message TEXT, stamp INTEGER)')
-   if(d.action==='inbox')return reply({rows:this.sql.exec('SELECT card,name,message,stamp FROM replies ORDER BY n DESC LIMIT 500').toArray()})
+   if(d.action==='deleteReply'){
+    if(!Number.isSafeInteger(d.replyId)||!Number.isSafeInteger(d.stamp)||!validId(d.cardId))return error('Invalid reply')
+    const deleted=this.sql.exec('DELETE FROM replies WHERE n=? AND card=? AND stamp=? RETURNING n',d.replyId,d.cardId,d.stamp).toArray()
+    return reply({deleted:deleted.length===1})
+   }
+   if(d.action==='inbox')return reply({rows:this.sql.exec('SELECT n AS replyId,card,name,message,stamp FROM replies ORDER BY n DESC LIMIT 500').toArray()})
    const now=Date.now()
    if(this.sql.exec('SELECT 1 FROM replies WHERE card=? AND stamp>? LIMIT 1',d.id,now-15000).toArray().length)return error('Wait 15 seconds before replying again.',429)
    this.sql.exec('INSERT INTO replies(card,name,message,stamp) VALUES(?,?,?,?)',d.id,d.name,d.message,now)
