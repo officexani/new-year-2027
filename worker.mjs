@@ -6,12 +6,17 @@ const error=(message,status=400)=>reply({error:message},status)
 const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)
 export const validSlides=slides=>Array.isArray(slides)&&slides.length<=100&&slides.every(x=>typeof x==='string'&&/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x))
 const slugFor=name=>name.normalize('NFC').trim().split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60)||'guest'
-const reserved=new Set(['demo','setup','studio','view','index','404','new-year-2027','client','reply','greeting','manage','resolve'])
+const reserved=new Set(['secret','public-chat','demo','setup','studio','view','index','404','new-year-2027','client','reply','greeting','manage','resolve'])
 export default {
  async fetch(req,env){
   const url=new URL(req.url),path=url.pathname
   const room=name=>env.ROOM.get(env.ROOM.idFromName(name))
   const directory=body=>room('public-names:v1').fetch('https://room/names',{method:'POST',body:JSON.stringify(body)})
+  if(path==='/public-chat'){
+   if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return error('WebSocket required',426)
+   if(!['https://aniruddhamistry.in',url.origin].includes(req.headers.get('Origin')))return error('Unknown origin',403)
+   return room('public-chat:v1').fetch(req)
+  }
   if(path==='/resolve'){
    const slug=(url.searchParams.get('guest')||'').normalize('NFC').toLowerCase()
    if(!/^[\p{L}\p{M}\p{N}-]{1,80}$/u.test(slug))return error('Invalid name',404)
@@ -87,8 +92,54 @@ export default {
  }
 }
 export class Room{
- constructor(ctx){this.store=ctx.storage;this.sql=ctx.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS chunks (n INTEGER PRIMARY KEY, part TEXT)')}
+ constructor(ctx){this.ctx=ctx;this.store=ctx.storage;this.sql=ctx.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS chunks (n INTEGER PRIMARY KEY, part TEXT)')}
+ openChat(){
+  const active=this.ctx.getWebSockets()
+  if(active.length>=150)return error('Chat full',503)
+  this.sql.exec('CREATE TABLE IF NOT EXISTS chat (n INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT UNIQUE, nick TEXT, body TEXT, stamp INTEGER, parent INTEGER)')
+  const [client,ws]=Object.values(new WebSocketPair())
+  this.ctx.acceptWebSocket(ws)
+  const rows=this.sql.exec('SELECT * FROM chat ORDER BY n DESC LIMIT 500').toArray().reverse()
+  ws.send(JSON.stringify({type:'history',rows}))
+  this.broadcast({type:'online',count:active.length+1})
+  return new Response(null,{status:101,webSocket:client})
+ }
+ broadcast(event,skip){
+  const data=JSON.stringify(event)
+  for(const peer of this.ctx.getWebSockets())if(peer!==skip)try{peer.send(data)}catch{}
+ }
+ webSocketClose(ws,code){
+  try{ws.close(1000,'Closed')}catch{}
+  this.broadcast({type:'online',count:this.ctx.getWebSockets().filter(p=>p!==ws).length},ws)
+ }
+ webSocketError(ws){this.webSocketClose(ws)}
+ webSocketMessage(ws,raw){
+  if(typeof raw!=='string'||raw.length>5000)return ws.close(1009,'Too large')
+  let d
+  try{d=JSON.parse(raw)}catch{return}
+  if(d?.type==='ping'){ws.send('{"type":"pong"}');return}
+  if(typeof d?.nick!=='string')return
+  const nick=d.nick
+  if(!['Megha','Ani'].includes(nick))return
+  const now=Date.now(),state=ws.deserializeAttachment()||{key:crypto.randomUUID(),typed:0,sent:0}
+  if(d.type==='typing'){
+   if(now-state.typed<800)return
+   state.typed=now;ws.serializeAttachment(state)
+   this.broadcast({type:'typing',key:state.key,nick},ws);return
+  }
+  if(d.type!=='send'||typeof d.body!=='string'||!d.body.trim()||d.body.length>1000||!validId(d.uid))return
+  const fail=message=>ws.send(JSON.stringify({type:'error',message}))
+  if(now-state.sent<500)return fail('Please wait a moment before sending again.')
+  state.sent=now;ws.serializeAttachment(state)
+  const existing=this.sql.exec('SELECT * FROM chat WHERE uid=?',d.uid).toArray()[0]
+  if(existing){ws.send(JSON.stringify({type:'message',row:existing}));return}
+  const parent=Number.isSafeInteger(d.parent)&&d.parent>0?d.parent:null
+  const row=this.sql.exec('INSERT INTO chat(uid,nick,body,stamp,parent) VALUES(?,?,?,?,?) RETURNING *',d.uid,nick,d.body.trim(),now,parent).toArray()[0]
+  this.sql.exec('DELETE FROM chat WHERE n<=?',row.n-500)
+  this.broadcast({type:'message',row,key:state.key})
+ }
  async fetch(req){
+  if(new URL(req.url).pathname==='/public-chat')return this.openChat()
   const d=req.method==='GET'?null:await req.json()
   if(new URL(req.url).pathname==='/names'&&d){
    this.sql.exec('CREATE TABLE IF NOT EXISTS names (slug TEXT PRIMARY KEY, card TEXT UNIQUE)')
