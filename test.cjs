@@ -34,6 +34,6 @@ assert(html.includes('#interaction-hint[hidden]')&&gesture.includes("interaction
 
 const reply=read('reply.js')
 assert(html.includes('Tap or swipe left for a surprise')&&gesture.includes('revealMemories()'))
-assert(!reply.includes('id="photos"')&&reply.includes('id="train"')&&reply.includes('offset(-dir*')&&reply.includes('setTimeout(()=>move(1)'))
-assert(read('view.html').includes('reply.js?v=8')&&read('view.html').includes('index.html?v=memories1'))
+assert(!reply.includes('id="photos"')&&reply.includes('id="train"')&&reply.includes('offset(-dir*')&&reply.includes('setTimeout(()=>move(1)')&&reply.includes('await waiting')&&reply.includes('setMemoryMusicOnly(true)'))
+assert(read('view.html').includes('reply.js?v=9')&&read('view.html').includes('index.html?v=memories2'))
 console.log('Card reveal and horizontal carousel verified.')

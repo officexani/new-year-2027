@@ -2,7 +2,7 @@
 const msg=document.getElementById('msg');let id=new URLSearchParams(location.search).get('id')
 const preview=new URLSearchParams(location.search).get('preview')
 try{
- const shell=fetch('index.html?v=memories1').then(r=>r.ok?r.text():null).catch(()=>null)
+ const shell=fetch('index.html?v=memories2').then(r=>r.ok?r.text():null).catch(()=>null)
  let d
  if(preview){
   if(!window.opener?.readPreview)throw Error('Preview expired. Open Preview card again in the studio.')
@@ -31,6 +31,6 @@ try{
  const html=res.replace('/*payload*/{}','window.__cardPayload').replace('showRing .16s .35s','showRing .16s '+Math.max(-.16,.35-elapsed/1000)+'s')
  document.open();document.write(html);document.close()
  if(preview)document.title='Preview · '+data.name
- if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=8';document.body.append(script)}
+ if(!preview||data.slides.length){const script=document.createElement('script');script.src='reply.js?v=9';document.body.append(script)}
 }catch(e){msg.className='';msg.textContent=e.code==='permission-denied'?'This greeting is unavailable.':e.message}
 </script></html>

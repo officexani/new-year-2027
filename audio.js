@@ -2,7 +2,7 @@
 const music=new Audio(data.song||'gentle-healing-intimate.mp3')
 const paper=new Audio('paper-fabric-page-turn-33.mp3'), fireworks=new Audio('fireworks-03.mp3')
 const tracks=[music,paper],levels=[.235,.18]
-let enabled=true,ctx,master,musicGain,musicMix=1,ambientSources=[],ambientGains=[],boomBuffers=[]
+let enabled=true,ctx,master,musicGain,musicMix=1,sfxBus,memoryMusicOnly=false,ambientSources=[],ambientGains=[],boomBuffers=[]
 music.loop=true
 tracks.forEach((a,i)=>{a.preload='auto';a.volume=levels[i]})
 function sfxBuffer(seconds,make){
@@ -47,7 +47,7 @@ function ambient(){
  for(const buffer of [river,night,road]){
   const src=ctx.createBufferSource(),g=ctx.createGain()
   src.buffer=buffer;src.loop=true;g.gain.value=0
-  src.connect(g).connect(master);src.start();ambientSources.push(src);ambientGains.push(g)
+  src.connect(g).connect(sfxBus||master);src.start();ambientSources.push(src);ambientGains.push(g)
  }
 }
 function refreshAmbience(){
@@ -56,7 +56,7 @@ function refreshAmbience(){
  const shore=!data.theme||['howrah','sail','sunset','beacon'].includes(data.theme)
  const mix=fireworksActive?[.065,.032]:[0,0]
  if(!shore)mix[0]=data.theme==='camp'?.048:0
- ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&enabled?(i===2?(road?.032:0):mix[i]):0,ctx.currentTime,.32))
+ ambientGains.forEach((g,i)=>g.gain.setTargetAtTime(bridgeRevealed&&enabled&&!memoryMusicOnly?(i===2?(road?.032:0):mix[i]):0,ctx.currentTime,.32))
 }
 function makeBoom(){
  const delay=.105+Math.random()*.045,freq=64+Math.random()*28,decay=.15+Math.random()*.08
@@ -70,14 +70,14 @@ function makeBoom(){
  })
 }
 function fireworkSfx(pan=0){
- if(!bridgeRevealed||!fireworksActive||!enabled||!ctx||ctx.state!=='running'||document.hidden)return false
+ if(memoryMusicOnly||!bridgeRevealed||!fireworksActive||!enabled||!ctx||ctx.state!=='running'||document.hidden)return false
  if(!boomBuffers.length)for(let i=0;i<3;i++)boomBuffers.push(makeBoom())
  const src=ctx.createBufferSource(),g=ctx.createGain()
  src.buffer=boomBuffers[Math.floor(Math.random()*boomBuffers.length)]
  src.playbackRate.value=.86+Math.random()*.29;g.gain.value=.135+Math.random()*.04
  src.connect(g)
- if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-.88,Math.min(.88,pan));g.connect(p).connect(master)}
- else g.connect(master)
+ if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-.88,Math.min(.88,pan));g.connect(p).connect(sfxBus||master)}
+ else g.connect(sfxBus||master)
  src.start();return true
 }
 function setMusicMix(v){
@@ -88,20 +88,26 @@ function sound(mix=1){
  setMusicMix(mix)
  if(!ctx)try{
   const Audio=window.AudioContext||window.webkitAudioContext
-  ctx=new Audio();master=ctx.createGain()
+  ctx=new Audio();master=ctx.createGain();sfxBus=ctx.createGain();sfxBus.gain.value=memoryMusicOnly?0:1;sfxBus.connect(master)
   const limiter=ctx.createDynamicsCompressor()
   limiter.threshold.value=-8;limiter.knee.value=8;limiter.ratio.value=6
   master.connect(limiter).connect(ctx.destination)
   tracks.forEach((a,i)=>{
    const gain=ctx.createGain();gain.gain.value=levels[i]*(i===0?musicMix:1);if(i===0)musicGain=gain
-   ctx.createMediaElementSource(a).connect(gain).connect(master);a.volume=1
+   ctx.createMediaElementSource(a).connect(gain).connect(i===0?master:sfxBus);a.volume=1
   })
  }catch{}
  if(master){master.gain.setTargetAtTime(1,ctx.currentTime,.035);ctx.resume().catch(()=>{});ambient();refreshAmbience()}
  music.play().catch(()=>{})
 }
+function setMemoryMusicOnly(active){
+ memoryMusicOnly=!!active
+ if(sfxBus&&ctx){sfxBus.gain.cancelScheduledValues(ctx.currentTime);sfxBus.gain.setValueAtTime(active?0:1,ctx.currentTime)}
+ if(active){paper.pause();fireworks.pause()}
+ refreshAmbience()
+}
 function pageTurn(){
- if(!enabled)return
+ if(memoryMusicOnly||!enabled)return
  sound();paper.currentTime=0;paper.play().catch(()=>{})
 }
 function pauseAll(reset=false){

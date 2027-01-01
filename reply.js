@@ -38,11 +38,24 @@
  #album #dots i{width:5px;height:5px;background:#d6b97755;border-radius:8px}
  #album #dots i.active{width:16px;background:#eac67c}
  @media(prefers-reduced-motion:reduce){#album:not([hidden]){animation:none}}
+ #album::before{content:"";position:absolute;inset:-25%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 24% 26%,#28483e 0%,transparent 45%),radial-gradient(ellipse at 78% 74%,#57354488 0%,transparent 48%),radial-gradient(ellipse at 67% 19%,#98734a55 0%,transparent 38%);opacity:.86;animation:memory-drift 19s ease-in-out infinite alternate;will-change:transform}
+ @keyframes memory-drift{0%{transform:translate3d(-6%,-3%,0) rotate(-7deg) scale(1)}100%{transform:translate3d(7%,5%,0) rotate(12deg) scale(1.12)}}
+ #hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+ #hearts span{position:absolute;top:-6%;left:var(--x);font:var(--size) Georgia;color:var(--color);opacity:0;animation:heart-rain var(--duration) linear var(--delay) infinite;will-change:transform,opacity}
+ @keyframes heart-rain{0%{opacity:0;transform:translate3d(0,-4dvh,0) rotate(-12deg)}12%{opacity:var(--alpha)}80%{opacity:var(--alpha)}100%{opacity:0;transform:translate3d(var(--drift),112dvh,0) rotate(30deg)}}
+ #album>header,#album>footer,#album>#rail,#album>#dots,#album>#counter,#album>#swipe-guide{position:relative;z-index:1}
+ #album[aria-busy=true] #train{visibility:hidden}
+ #album .memory img:not(.loaded){visibility:hidden}
+ #album .memory{position:relative;transition:opacity .42s ease}
+ #album .memory.unavailable::after{content:"Memory unavailable";position:absolute;inset:0;display:grid;place-items:center;color:#fff0cf;background:#231f26;font-size:13px}
+ #album .memory[aria-hidden=true]{opacity:.86}
+ #album[aria-busy=true] #rail::after{content:"Opening memories...";position:absolute;inset:0;display:grid;place-items:center;color:#e9dabc;font-size:13px;letter-spacing:.12em}
+ @media(prefers-reduced-motion:reduce){#album::before{animation:none}#hearts{display:none}#album .memory{transition:none}}
  @media(max-height:480px) and (orientation:landscape){#album{--photo-width:min(65vw,43dvh,540px);gap:5px}#album #swipe-guide{display:none}#album h2{font-size:22px}}
  </style>
- <div id="album" hidden role="dialog" aria-modal="true" aria-label="Memories"><header><div><div class="kicker">A little more</div><h2>Remember these?</h2></div><button id="back">Back to card</button></header>
+ <div id="album" hidden role="dialog" aria-modal="true" aria-label="Memories"><div id="hearts" aria-hidden="true"></div><header><div><div class="kicker">A little more</div><h2>Remember these?</h2></div><button id="back">Back to card</button></header>
  <div id="rail" tabindex="0" aria-label="Swipe left or right to browse memories"><div id="train">
- <figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure><figure class="memory"><img draggable="false" alt=""></figure><figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure>
+ <figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure><figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure><figure class="memory"><img draggable="false" alt=""></figure><figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure><figure class="memory" aria-hidden="true"><img draggable="false" alt=""></figure>
  </div></div>
  <div id="dots" aria-hidden="true"></div><span id="counter"></span><p id="swipe-guide">Swipe to explore &nbsp; &#8592; &#8594;</p>
  <footer><button id="prev" aria-label="Previous photo">&#8592;</button><button id="play" aria-label="Pause autoplay">Pause</button><button id="next" aria-label="Next photo">&#8594;</button></footer></div>
@@ -61,64 +74,118 @@
  q('#info').textContent='Sent as '+who+' to '+host+'’s private inbox.'
  const slides=data.slides||[],album=q('#album'),rail=q('#rail'),train=q('#train')
  const frames=Array.from(train.querySelectorAll('.memory')),reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let pos=0,albumTimer,moveTimer,playing=!reduced.matches,drag=null,moving=false,recordedSlide
+ let pos=0,albumTimer,moveTimer,playing=!reduced.matches,drag=null,moving=false,openingMemories=false,recordedSlide,generation=0,ready=false
+ const SLIDE_HOLD=2900,SLIDE_MOVE=470
+ const hearts=q('#hearts'),colors=['#f3b2b5','#edc88a','#d9a0aa']
+ for(let i=0;i<10;i++){
+  const heart=document.createElement('span');heart.textContent='\u2665'
+  heart.style.cssText='--x:'+((i*37+8)%96)+'%;--size:'+(9+(i*7)%10)+'px;--duration:'+(12+(i*5)%8)+'s;--delay:-'+(i*3.13)+'s;--alpha:'+(.13+(i%4)*.035)+';--drift:'+((i%2?1:-1)*(12+(i*7)%28))+'px;--color:'+colors[i%3]
+  hearts.append(heart)
+ }
  q('#reply').hidden=!id
  q('footer').hidden=slides.length<2
  q('#swipe-guide').hidden=slides.length<2
  q('#dots').hidden=slides.length<2
  const index=i=>(i+slides.length)%slides.length
  const offset=x=>train.style.setProperty('--offset',x+'px')
- function render(){
-  frames.forEach((f,j)=>{
-   const im=f.firstElementChild,i=index(pos+j-1)
-   f.classList.toggle('empty',slides.length===1&&j!==1)
-   if(!f.classList.contains('empty')&&im.getAttribute('src')!==slides[i])im.src=slides[i]
-   im.alt=j===1?'Memory '+(pos+1):''
+ // Each peer keeps its decoded image when moving through the five-frame ring.
+ // Only the new far-edge slot is loaded after a transition.
+ function loadFrame(f,i){
+  if(f.photoIndex===i&&f.loadReady)return f.loadReady
+  const im=f.firstElementChild
+  const ticket=(f.loadTicket||0)+1;f.loadTicket=ticket
+  f.photoIndex=i;f.classList.remove('unavailable');im.classList.remove('loaded')
+  im.decoding='async';im.src=slides[i]
+  const loaded=im.decode().then(()=>{
+   if(f.loadTicket===ticket)im.classList.add('loaded')
+  }).catch(()=>{
+   if(f.loadTicket===ticket)f.classList.add('unavailable')
   })
+  f.loadReady=loaded;return loaded
+ }
+ function updateLabels(active=2){
+  frames.forEach((f,j)=>{
+   f.classList.toggle('empty',slides.length===1&&j!==2)
+   if(j===active){f.removeAttribute('aria-hidden');f.firstElementChild.alt='Memory '+(f.photoIndex+1)}
+   else{f.setAttribute('aria-hidden','true');f.firstElementChild.alt=''}
+  })
+ }
+ function updateCounter(){
   q('#counter').textContent=(pos+1)+' / '+slides.length
   const count=Math.min(7,slides.length),active=Math.round(pos*(count-1)/Math.max(1,slides.length-1)),dots=q('#dots')
   dots.replaceChildren(...Array.from({length:count},(_,i)=>{const d=document.createElement('i');if(i===active)d.className='active';return d}))
  }
+ function prepare(){
+  if(!slides.length)return Promise.resolve()
+  const pending=frames.map((f,j)=>slides.length===1&&j!==2?Promise.resolve():loadFrame(f,index(pos+j-2)))
+  updateLabels();updateCounter()
+  return Promise.all(pending)
+ }
  function schedule(){
   clearTimeout(albumTimer)
-  if(playing&&slides.length>1&&!album.hidden&&!moving&&!drag&&!document.hidden)albumTimer=setTimeout(()=>move(1),3800)
+  if(playing&&ready&&slides.length>1&&!album.hidden&&!moving&&!drag&&!document.hidden)albumTimer=setTimeout(()=>move(1),SLIDE_HOLD)
  }
  function stopMotion(){
   clearTimeout(moveTimer);moving=false;drag=null;train.style.transition='none';offset(0)
  }
- function move(dir){
-  if(album.hidden||moving||drag||slides.length<2)return
+ async function move(dir){
+  if(album.hidden||!ready||moving||drag||slides.length<2)return
   clearTimeout(albumTimer);moving=true
-  const duration=reduced.matches?0:550
+  const turn=generation
+  // Wait for the incoming photo and the next peek to decode before any motion.
+  await Promise.all([frames[2+dir].loadReady,frames[2+dir*2].loadReady])
+  if(turn!==generation||album.hidden)return
+  const duration=reduced.matches?0:SLIDE_MOVE
+  updateLabels(2+dir)
   train.style.transition=duration?'transform '+duration+'ms cubic-bezier(.22,.72,.24,1)':'none'
-  offset(-dir*(frames[1].getBoundingClientRect().width+12))
-  moveTimer=setTimeout(()=>{
-   pos=index(pos+dir);stopMotion();render();schedule()
+  offset(-dir*(frames[2].getBoundingClientRect().width+12))
+  moveTimer=setTimeout(async()=>{
+   if(turn!==generation||album.hidden)return
+   pos=index(pos+dir)
+   train.style.transition='none'
+   let edge
+   if(dir===1){edge=frames.shift();frames.push(edge);train.append(edge)}
+   else{edge=frames.pop();frames.unshift(edge);train.prepend(edge)}
+   offset(0)
+   const waiting=loadFrame(edge,index(pos+dir*2))
+   updateLabels();updateCounter()
+   // Do not permit another swipe until the new adjacent frame is ready.
+   await waiting
+   if(turn!==generation||album.hidden)return
+   moving=false;schedule()
   },duration)
  }
  function setPlay(){
   q('#play').textContent=playing?'Pause':'Play'
   q('#play').setAttribute('aria-label',playing?'Pause autoplay':'Play autoplay')
  }
- function openMemories(){
-  if(!slides.length||!album.hidden||step!==3||busy||recording||!panel.hidden)return
-  pos=0;playing=!reduced.matches;setPlay();stopMotion();render();album.hidden=false;sync();rail.focus({preventScroll:true});schedule()
+ async function openMemories(){
+  if(!slides.length||!album.hidden||openingMemories||step!==3||busy||recording||!panel.hidden)return
+  openingMemories=true;const turn=++generation
+  pos=0;playing=!reduced.matches;setPlay();stopMotion();ready=false
+  setMemoryMusicOnly(true);fireworksActive=false
+  album.setAttribute('aria-busy','true');album.hidden=false;sync();rail.focus({preventScroll:true})
   if(enabled&&music.paused)music.play().catch(()=>{})
+  await prepare()
+  if(turn!==generation||album.hidden)return
+  openingMemories=false;ready=true;album.setAttribute('aria-busy','false');schedule()
  }
- if(slides.length){revealMemories=openMemories;cue()}
+ if(slides.length){revealMemories=openMemories;cue();prepare()}
  q('#back').onclick=()=>{
-  album.hidden=true;clearTimeout(albumTimer);stopMotion();frames.forEach(f=>f.firstElementChild.removeAttribute('src'));sync();interactionHint.focus({preventScroll:true})
+  generation++;openingMemories=false;ready=false;album.hidden=true;album.setAttribute('aria-busy','false');clearTimeout(albumTimer);stopMotion();fireworksActive=step===3;setMemoryMusicOnly(false)
+  // Retain only five small decoded images, pre-warming the first ones for replay.
+  pos=0;prepare();sync();interactionHint.focus({preventScroll:true})
  }
  q('#prev').onclick=()=>move(-1)
  q('#next').onclick=()=>move(1)
  q('#play').onclick=()=>{playing=!playing;setPlay();schedule()}
  rail.onpointerdown=e=>{
-  if(moving||slides.length<2||e.button!==0||drag)return
+  if(!ready||moving||slides.length<2||e.button!==0||drag)return
   drag={id:e.pointerId,x:e.clientX};rail.setPointerCapture(e.pointerId);clearTimeout(albumTimer);train.style.transition='none'
  }
  rail.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return
-  const dx=e.clientX-drag.x,limit=frames[1].getBoundingClientRect().width+12
+  const dx=e.clientX-drag.x,limit=frames[2].getBoundingClientRect().width+12
   offset(Math.max(-limit,Math.min(limit,dx)))
  }
  rail.onpointerup=e=>{
@@ -214,8 +281,9 @@
    clip.pause();firstNameShown=false;reset();clearTimeout(timer)
    if(enabled){music.currentTime=0;sound(1)}
    opening=false;clip.remove();await delay(550);await showName();await delay(950);await advance(true);await delay(2100);await advance(true);await delay(4600)
+   if(slides.length){setMemoryMusicOnly(true);fireworksActive=false}
    for(const src of slides){
-    const im=new Image();im.src=src;await im.decode();recordedSlide=im;await delay(2500)
+    const im=new Image();im.src=src;await im.decode();recordedSlide=im;await delay(2200)
    }
    recorder.stop();await done
    if(!parts.length)throw Error('No frames recorded. Try again.')
@@ -232,7 +300,7 @@
    for(const s of [mirror.srcObject,output])s?.getTracks().forEach(t=>t.stop())
    if(enabled)setMusicMix(1)
    events.forEach(k=>window.removeEventListener(k,block,true))
-   recordedSlide=null;recording=false;panel.hidden=false;q('#progress').hidden=true;sync()
+   fireworksActive=step===3;setMemoryMusicOnly(false);recordedSlide=null;recording=false;panel.hidden=false;q('#progress').hidden=true;sync()
   }
  }
  q('#share').onclick=async()=>{try{await navigator.share({files:[file],text:caption})}catch(e){if(e.name!=='AbortError')notice.textContent='Save the video and share it from your gallery.'}}
